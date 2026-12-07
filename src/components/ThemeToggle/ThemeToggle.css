@@ -1,0 +1,60 @@
+.theme-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+}
+
+.theme-toggle__option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  color: var(--c-text-muted);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.theme-toggle__option:hover {
+  color: var(--c-text);
+}
+
+/* ラジオボタン本体は見えなくして、キーボード操作とスクリーンリーダー用に残す */
+.theme-toggle__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-toggle__option:has(.theme-toggle__input:checked) {
+  color: var(--c-text);
+  /* ダークでは surface の方が土台より暗く、へこんで見えるので明るい灰色にする */
+  background: light-dark(var(--c-surface), var(--c-border-strong));
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-toggle__option:has(.theme-toggle__input:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+.theme-toggle__icon {
+  display: grid;
+  pointer-events: none;
+}
+
+/* 文字ラベルは読み上げ用（見た目はアイコンと title のツールチップ） */
+.theme-toggle__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -12,6 +12,15 @@
   /* キャンバスを想起させる、控えめなドットグリッド */
   background-image: radial-gradient(var(--c-grid) 1px, transparent 1px);
   background-size: 24px 24px;
+  position: relative;
+}
+
+/* 右上のテーマ切り替え（グリッドの外に浮かせる） */
+.login__theme {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
 }
 
 @media (min-width: 960px) {

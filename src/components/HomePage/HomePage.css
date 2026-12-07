@@ -31,6 +31,13 @@
   font-size: 13px;
 }
 
+.home__divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--c-border);
+}
+
 .home__avatar {
   display: grid;
   place-items: center;

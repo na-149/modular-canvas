@@ -1,5 +1,6 @@
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { AuthError, login, LoginResponse } from "../../api/auth";
+import ThemeToggle from "../ThemeToggle/ThemeToggle";
 import "./LoginPage.css";
 
 interface LoginPageProps {
@@ -92,6 +93,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
 
   return (
     <div className="login">
+      <ThemeToggle className="login__theme" />
       <Showcase appName={appName} />
 
       <main className="login__main">

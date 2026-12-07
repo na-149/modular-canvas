@@ -1,4 +1,5 @@
 import type { LoginResponse } from "../../api/auth";
+import ThemeToggle from "../ThemeToggle/ThemeToggle";
 import "./HomePage.css";
 
 interface HomePageProps {
@@ -16,6 +17,8 @@ export default function HomePage({ user, onLogout }: HomePageProps) {
           Modular Canvas
         </div>
         <div className="home__user">
+          <ThemeToggle />
+          <span className="home__divider" aria-hidden="true" />
           <span className="home__avatar" aria-hidden="true">
             {user.name.slice(0, 1).toUpperCase()}
           </span>
