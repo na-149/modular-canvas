@@ -23,6 +23,7 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/${POSTGRES_DB:-canvas}
+      LOG_DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/canvas_logs
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
     volumes:
       - ./server:/app
