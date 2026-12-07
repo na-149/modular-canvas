@@ -1,108 +1,197 @@
 /* ============================================================
    Login — Modular Canvas
-   配色はすべて CSS 変数。prefers-color-scheme で自動切替。
+   配色は index.css のトークンを使用（端末のダーク/ライト設定に追従）
    ============================================================ */
 
 .login {
-  /* Light (default) */
-  --lg-bg: #fafaf9;
-  --lg-grid: rgba(24, 24, 27, 0.07);
-  --lg-surface: #ffffff;
-  --lg-border: #e4e4e7;
-  --lg-border-strong: #d4d4d8;
-  --lg-text: #18181b;
-  --lg-text-muted: #71717a;
-  --lg-focus: #18181b;
-  --lg-accent: #18181b;
-  --lg-accent-text: #fafafa;
-  --lg-accent-hover: #3f3f46;
-  --lg-danger: #dc2626;
-  --lg-danger-bg: rgba(220, 38, 38, 0.06);
-  --lg-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
-
-  --lg-radius: 10px;
-  --lg-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
-    "Noto Sans JP", sans-serif;
-
-  color-scheme: light dark;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: 24px;
-  box-sizing: border-box;
-  font-family: var(--lg-font);
-  color: var(--lg-text);
-  background-color: var(--lg-bg);
-  /* キャンバスを想起させる、ごく控えめなドットグリッド */
-  background-image: radial-gradient(var(--lg-grid) 1px, transparent 1px);
+  grid-template-columns: 1fr;
+  background-color: var(--c-bg);
+  /* キャンバスを想起させる、控えめなドットグリッド */
+  background-image: radial-gradient(var(--c-grid) 1px, transparent 1px);
   background-size: 24px 24px;
-  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (min-width: 960px) {
   .login {
-    --lg-bg: #0e0e10;
-    --lg-grid: rgba(250, 250, 250, 0.06);
-    --lg-surface: #161618;
-    --lg-border: #27272a;
-    --lg-border-strong: #3f3f46;
-    --lg-text: #fafafa;
-    --lg-text-muted: #a1a1aa;
-    --lg-focus: #fafafa;
-    --lg-accent: #fafafa;
-    --lg-accent-text: #18181b;
-    --lg-accent-hover: #d4d4d8;
-    --lg-danger: #f87171;
-    --lg-danger-bg: rgba(248, 113, 113, 0.08);
-    --lg-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+    grid-template-columns: minmax(0, 1.1fr) minmax(440px, 1fr);
   }
 }
 
-.login *,
-.login *::before,
-.login *::after {
-  box-sizing: border-box;
+/* ---------- Showcase（左側の装飾。狭い画面では非表示） ---------- */
+.showcase {
+  display: none;
 }
 
-/* ---------- Panel ---------- */
+@media (min-width: 960px) {
+  .showcase {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 40px;
+    padding: 40px 48px;
+    border-right: 1px solid var(--c-border);
+  }
+}
+
+.showcase__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.showcase__stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 5 / 4;
+  align-self: center;
+}
+
+.showcase__tagline {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+/* モジュール（タイル） */
+.tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.tile__bar {
+  width: 36%;
+  height: 8px;
+  margin-bottom: 4px;
+  background: var(--c-border-strong);
+  border-radius: 4px;
+}
+
+.tile__line {
+  height: 6px;
+  background: var(--c-surface-muted);
+  border-radius: 3px;
+}
+
+.tile--chart {
+  left: 0;
+  top: 4%;
+  width: 56%;
+  height: 50%;
+}
+
+.tile__chart {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 8%;
+  padding: 4px 4px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.tile__chart span {
+  flex: 1;
+  background: var(--c-brand);
+  border-radius: 3px 3px 0 0;
+  opacity: 0.85;
+}
+
+.tile--note {
+  right: 0;
+  top: 0;
+  width: 38%;
+  height: 34%;
+}
+
+.tile--stat {
+  left: 8%;
+  bottom: 2%;
+  width: 34%;
+  height: 34%;
+}
+
+.tile__big {
+  width: 56%;
+  height: 22px;
+  margin: 4px 0;
+  background: var(--c-brand-soft);
+  border-radius: 4px;
+}
+
+.tile--selected {
+  right: 4%;
+  bottom: 10%;
+  width: 46%;
+  height: 40%;
+  border-color: var(--c-brand);
+  box-shadow: 0 0 0 3px var(--c-brand-soft), var(--shadow-md);
+}
+
+.tile__handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-brand);
+  border-radius: 2px;
+}
+
+.tile__handle--tl { left: -5px; top: -5px; }
+.tile__handle--tr { right: -5px; top: -5px; }
+.tile__handle--bl { left: -5px; bottom: -5px; }
+.tile__handle--br { right: -5px; bottom: -5px; }
+
+/* ---------- Main / Panel ---------- */
+.login__main {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
 .login__panel {
   width: 100%;
-  max-width: 360px;
-  padding: 36px 32px 32px;
-  background: var(--lg-surface);
-  border: 1px solid var(--lg-border);
-  border-radius: 14px;
-  box-shadow: var(--lg-shadow);
+  max-width: 380px;
+  padding: 36px 32px 28px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .login__header {
   margin-bottom: 28px;
 }
 
-.login__mark {
-  display: block;
-  width: 20px;
-  height: 20px;
+.login__header .brand-mark {
   margin-bottom: 20px;
-  border: 1.5px solid var(--lg-text);
-  border-radius: 5px;
-  /* 1 つのウィジェット＝モジュールを表す最小限のマーク */
-  background: linear-gradient(var(--lg-text), var(--lg-text)) 3px 3px / 6px 6px no-repeat;
 }
 
 .login__title {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
 .login__subtitle {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   font-size: 13px;
-  color: var(--lg-text-muted);
+  color: var(--c-text-muted);
 }
 
 /* ---------- Form ---------- */
@@ -119,9 +208,8 @@
 }
 
 .login__label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--lg-text-muted);
 }
 
 .login__input-wrap {
@@ -130,73 +218,75 @@
 
 .login__input {
   width: 100%;
-  height: 40px;
+  height: 42px;
   padding: 0 12px;
   font: inherit;
   font-size: 14px;
-  color: var(--lg-text);
-  background: transparent;
-  border: 1px solid var(--lg-border-strong);
-  border-radius: var(--lg-radius);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
   outline: none;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .login__input--with-action {
-  padding-right: 56px;
+  padding-right: 48px;
 }
 
 .login__input:hover:not(:disabled) {
-  border-color: var(--lg-text-muted);
+  border-color: var(--c-text-muted);
 }
 
 .login__input:focus-visible {
-  border-color: var(--lg-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-focus) 12%, transparent);
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-focus) 20%, transparent);
 }
 
 .login__input[aria-invalid="true"] {
-  border-color: var(--lg-danger);
+  border-color: var(--c-danger);
 }
 
 .login__input[aria-invalid="true"]:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-danger) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-danger) 18%, transparent);
 }
 
 .login__input:disabled {
   opacity: 0.6;
 }
 
-/* オートフィル時の背景色を抑える */
+/* オートフィル時に背景が黄色/水色になるのを抑える */
 .login__input:-webkit-autofill {
-  -webkit-text-fill-color: var(--lg-text);
-  -webkit-box-shadow: 0 0 0 1000px var(--lg-surface) inset;
-  caret-color: var(--lg-text);
+  -webkit-text-fill-color: var(--c-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--c-surface) inset;
+  caret-color: var(--c-text);
 }
 
 .login__toggle {
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 5px;
   transform: translateY(-50%);
-  height: 28px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--lg-text-muted);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  color: var(--c-text-muted);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .login__toggle:hover:not(:disabled) {
-  color: var(--lg-text);
+  color: var(--c-text);
+  background: var(--c-surface-muted);
 }
 
 .login__toggle:focus-visible {
-  outline: 2px solid var(--lg-focus);
-  outline-offset: 1px;
+  outline: 2px solid var(--c-focus);
+  outline-offset: 0;
 }
 
 .login__hint {
@@ -206,10 +296,38 @@
 }
 
 .login__hint--error {
-  color: var(--lg-danger);
+  color: var(--c-danger);
 }
 
-/* フォーム全体のエラー（空のときは高さ 0） */
+.login__hint--warning {
+  color: var(--c-warning);
+}
+
+/* ---------- Checkbox ---------- */
+.login__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.login__check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--c-brand);
+  cursor: pointer;
+}
+
+.login__check input:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Alert（空のときは非表示） ---------- */
 .login__alert:empty {
   display: none;
 }
@@ -218,9 +336,10 @@
   padding: 10px 12px;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--lg-danger);
-  background: var(--lg-danger-bg);
-  border-radius: 8px;
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+  border: 1px solid color-mix(in srgb, var(--c-danger) 25%, transparent);
+  border-radius: var(--radius-md);
 }
 
 /* ---------- Submit ---------- */
@@ -229,31 +348,31 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 40px;
-  margin-top: 6px;
+  height: 42px;
+  margin-top: 2px;
   font: inherit;
   font-size: 14px;
-  font-weight: 500;
-  color: var(--lg-accent-text);
-  background: var(--lg-accent);
+  font-weight: 600;
+  color: var(--c-primary-text);
+  background: var(--c-primary);
   border: none;
-  border-radius: var(--lg-radius);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background-color 120ms ease, opacity 120ms ease;
 }
 
 .login__submit:hover:not(:disabled) {
-  background: var(--lg-accent-hover);
+  background: var(--c-primary-hover);
 }
 
 .login__submit:focus-visible {
-  outline: 2px solid var(--lg-focus);
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 
 .login__submit:disabled {
-  cursor: default;
-  opacity: 0.7;
+  cursor: progress;
+  opacity: 0.75;
 }
 
 .login__spinner {
@@ -271,21 +390,29 @@
   }
 }
 
-/* ---------- Responsive / Motion ---------- */
+.login__demo {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  border-top: 1px dashed var(--c-border);
+}
+
+.login__demo code {
+  padding: 1px 5px;
+  font-size: 12px;
+  background: var(--c-surface-muted);
+  border-radius: 4px;
+}
+
+/* ---------- Small screens ---------- */
 @media (max-width: 420px) {
-  .login {
+  .login__main {
     padding: 16px;
+    align-items: start;
+    padding-top: 10vh;
   }
   .login__panel {
     padding: 28px 22px 24px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .login *,
-  .login *::before,
-  .login *::after {
-    transition: none !important;
-    animation-duration: 1.5s !important;
   }
 }
