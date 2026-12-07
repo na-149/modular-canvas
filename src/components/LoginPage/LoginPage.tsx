@@ -10,10 +10,17 @@ interface LoginPageProps {
 
 type FieldErrors = Partial<Record<"identifier" | "password", string>>;
 
+/**
+ * 開発用テストアカウント（db/init/01_schema.sql のデモユーザー）。
+ * 本番ビルドでは import.meta.env.DEV が false に置き換わり、値ごと取り除かれる。
+ */
+const TEST_ACCOUNT = import.meta.env.DEV ? { identifier: "demo", password: "password" } : null;
+
 export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: LoginPageProps) {
   const uid = useId();
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +69,17 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
     }
   };
 
-  const trackCapsLock = (e: KeyboardEvent<HTMLInputElement>) => {
+  // テストアカウントを入力欄に入れ、すぐ Enter / クリックでサインインできるようにする
+  const fillTestAccount = () => {
+    if (!TEST_ACCOUNT) return;
+    setIdentifier(TEST_ACCOUNT.identifier);
+    setPassword(TEST_ACCOUNT.password);
+    setFieldErrors({});
+    setFormError(null);
+    submitRef.current?.focus();
+  };
+
+  const trackCapsLock =(e: KeyboardEvent<HTMLInputElement>) => {
     setCapsLock(e.getModifierState?.("CapsLock") ?? false);
   };
 
@@ -179,6 +196,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
             </div>
 
             <button
+              ref={submitRef}
               type="submit"
               className="login__submit"
               disabled={submitting}
@@ -189,10 +207,21 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
             </button>
           </form>
 
-          {import.meta.env.DEV && (
-            <p className="login__demo">
-              開発用アカウント: <code>demo</code> / <code>password</code>
-            </p>
+          {TEST_ACCOUNT && (
+            <div className="login__demo">
+              <button
+                type="button"
+                className="login__demo-fill"
+                onClick={fillTestAccount}
+                disabled={submitting}
+              >
+                テストアカウントを自動入力
+              </button>
+              <p className="login__demo-note">
+                開発環境のみ表示 · <code>{TEST_ACCOUNT.identifier}</code> /{" "}
+                <code>{TEST_ACCOUNT.password}</code>
+              </p>
+            </div>
           )}
         </div>
       </main>
@@ -260,21 +289,30 @@ const iconProps = {
   strokeLinejoin: "round" as const,
 };
 
+/** 目のマーク（パスワードを表示する） */
 function EyeIcon() {
   return (
     <svg {...iconProps}>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" />
+      <circle cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />
     </svg>
   );
 }
 
+/** 斜線入りの目のマーク（パスワードを隠す） */
 function EyeOffIcon() {
   return (
     <svg {...iconProps}>
-      <path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
-      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-      <path d="m3 3 18 18" />
+      {/* 斜線のまわりを切り抜いて、目と重なる部分にすき間を作る（背景色に依存しない） */}
+      <mask id="login-eye-off-mask">
+        <rect width="24" height="24" fill="white" />
+        <path d="m3.5 3.5 17 17" stroke="black" strokeWidth={5} />
+      </mask>
+      <g mask="url(#login-eye-off-mask)">
+        <path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" />
+        <circle cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />
+      </g>
+      <path d="m3.5 3.5 17 17" />
     </svg>
   );
 }
