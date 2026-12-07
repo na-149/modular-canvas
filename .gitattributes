@@ -1,0 +1,2 @@
+# コンテナ（Linux）で使うため改行は LF に統一
+* text=auto eol=lf

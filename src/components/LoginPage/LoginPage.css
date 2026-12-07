@@ -1,0 +1,291 @@
+/* ============================================================
+   Login — Modular Canvas
+   配色はすべて CSS 変数。prefers-color-scheme で自動切替。
+   ============================================================ */
+
+.login {
+  /* Light (default) */
+  --lg-bg: #fafaf9;
+  --lg-grid: rgba(24, 24, 27, 0.07);
+  --lg-surface: #ffffff;
+  --lg-border: #e4e4e7;
+  --lg-border-strong: #d4d4d8;
+  --lg-text: #18181b;
+  --lg-text-muted: #71717a;
+  --lg-focus: #18181b;
+  --lg-accent: #18181b;
+  --lg-accent-text: #fafafa;
+  --lg-accent-hover: #3f3f46;
+  --lg-danger: #dc2626;
+  --lg-danger-bg: rgba(220, 38, 38, 0.06);
+  --lg-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+
+  --lg-radius: 10px;
+  --lg-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+
+  color-scheme: light dark;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  font-family: var(--lg-font);
+  color: var(--lg-text);
+  background-color: var(--lg-bg);
+  /* キャンバスを想起させる、ごく控えめなドットグリッド */
+  background-image: radial-gradient(var(--lg-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  .login {
+    --lg-bg: #0e0e10;
+    --lg-grid: rgba(250, 250, 250, 0.06);
+    --lg-surface: #161618;
+    --lg-border: #27272a;
+    --lg-border-strong: #3f3f46;
+    --lg-text: #fafafa;
+    --lg-text-muted: #a1a1aa;
+    --lg-focus: #fafafa;
+    --lg-accent: #fafafa;
+    --lg-accent-text: #18181b;
+    --lg-accent-hover: #d4d4d8;
+    --lg-danger: #f87171;
+    --lg-danger-bg: rgba(248, 113, 113, 0.08);
+    --lg-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+  }
+}
+
+.login *,
+.login *::before,
+.login *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- Panel ---------- */
+.login__panel {
+  width: 100%;
+  max-width: 360px;
+  padding: 36px 32px 32px;
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-border);
+  border-radius: 14px;
+  box-shadow: var(--lg-shadow);
+}
+
+.login__header {
+  margin-bottom: 28px;
+}
+
+.login__mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 20px;
+  border: 1.5px solid var(--lg-text);
+  border-radius: 5px;
+  /* 1 つのウィジェット＝モジュールを表す最小限のマーク */
+  background: linear-gradient(var(--lg-text), var(--lg-text)) 3px 3px / 6px 6px no-repeat;
+}
+
+.login__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.login__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--lg-text-muted);
+}
+
+/* ---------- Form ---------- */
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lg-text-muted);
+}
+
+.login__input-wrap {
+  position: relative;
+}
+
+.login__input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--lg-text);
+  background: transparent;
+  border: 1px solid var(--lg-border-strong);
+  border-radius: var(--lg-radius);
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.login__input--with-action {
+  padding-right: 56px;
+}
+
+.login__input:hover:not(:disabled) {
+  border-color: var(--lg-text-muted);
+}
+
+.login__input:focus-visible {
+  border-color: var(--lg-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-focus) 12%, transparent);
+}
+
+.login__input[aria-invalid="true"] {
+  border-color: var(--lg-danger);
+}
+
+.login__input[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-danger) 16%, transparent);
+}
+
+.login__input:disabled {
+  opacity: 0.6;
+}
+
+/* オートフィル時の背景色を抑える */
+.login__input:-webkit-autofill {
+  -webkit-text-fill-color: var(--lg-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--lg-surface) inset;
+  caret-color: var(--lg-text);
+}
+
+.login__toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--lg-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.login__toggle:hover:not(:disabled) {
+  color: var(--lg-text);
+}
+
+.login__toggle:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 1px;
+}
+
+.login__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login__hint--error {
+  color: var(--lg-danger);
+}
+
+/* フォーム全体のエラー（空のときは高さ 0） */
+.login__alert:empty {
+  display: none;
+}
+
+.login__alert {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lg-danger);
+  background: var(--lg-danger-bg);
+  border-radius: 8px;
+}
+
+/* ---------- Submit ---------- */
+.login__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--lg-accent-text);
+  background: var(--lg-accent);
+  border: none;
+  border-radius: var(--lg-radius);
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.login__submit:hover:not(:disabled) {
+  background: var(--lg-accent-hover);
+}
+
+.login__submit:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 2px;
+}
+
+.login__submit:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.login__spinner {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: login-spin 700ms linear infinite;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Responsive / Motion ---------- */
+@media (max-width: 420px) {
+  .login {
+    padding: 16px;
+  }
+  .login__panel {
+    padding: 28px 22px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login *,
+  .login *::before,
+  .login *::after {
+    transition: none !important;
+    animation-duration: 1.5s !important;
+  }
+}
