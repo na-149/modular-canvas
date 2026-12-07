@@ -1,29 +1,58 @@
 import { useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import LoginPage from "./components/LoginPage/LoginPage";
 import HomePage from "./components/HomePage/HomePage";
 import { clearSession, loadSession, saveSession, Session } from "./auth/session";
+import type { LoginResponse } from "./api/auth";
+
+/** 未ログインで保護ページを開いたとき、ログイン後に戻る先を state で渡す */
+type LoginState = { from?: string } | null;
+
+/** 戻り先はアプリ内のパスだけ許可（"//example.com" のような外部 URL は無視） */
+const safeReturnPath = (from: unknown): string =>
+  typeof from === "string" && from.startsWith("/") && !from.startsWith("//") && from !== "/login"
+    ? from
+    : "/";
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  if (!session) {
-    return (
-      <LoginPage
-        onSuccess={(res, remember) => {
-          saveSession(res, remember);
-          setSession(res);
-        }}
-      />
-    );
-  }
+  const handleLogin = (res: LoginResponse, remember: boolean) => {
+    saveSession(res, remember);
+    setSession(res);
+    // 同じタブで遷移。replace なので「戻る」でログイン画面には戻らない
+    navigate(safeReturnPath((location.state as LoginState)?.from), { replace: true });
+  };
+
+  const handleLogout = () => {
+    clearSession();
+    setSession(null);
+    navigate("/login", { replace: true });
+  };
 
   return (
-    <HomePage
-      user={session.user}
-      onLogout={() => {
-        clearSession();
-        setSession(null);
-      }}
-    />
+    <Routes>
+      <Route
+        path="/login"
+        element={session ? <Navigate to="/" replace /> : <LoginPage onSuccess={handleLogin} />}
+      />
+      <Route
+        path="/"
+        element={
+          session ? (
+            <HomePage user={session.user} onLogout={handleLogout} />
+          ) : (
+            <Navigate
+              to="/login"
+              replace
+              state={{ from: location.pathname + location.search } satisfies LoginState}
+            />
+          )
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
