@@ -1,0 +1,4 @@
+#!/bin/sh
+# ブランチ切り替え（$3 = 1）のときだけ Docker を追従させる。ファイル単位の checkout では何もしない。
+[ "$3" = "1" ] || exit 0
+exec sh "$(dirname "$0")/docker-sync.sh" "$1" "$2"

@@ -12,6 +12,8 @@ services:
     volumes:
       - .:/app
       - /app/node_modules # ホストの node_modules で上書きしない
+    # 起動時にパッケージの差分を npm install してから開発サーバーを起動
+    command: ["sh", "/app/scripts/dev-start.sh", "npm", "run", "dev"]
     depends_on:
       - backend
 
@@ -25,6 +27,23 @@ services:
     volumes:
       - ./server:/app
       - /app/node_modules
+      - ./scripts/dev-start.sh:/usr/local/bin/dev-start.sh:ro
+    command: ["sh", "/usr/local/bin/dev-start.sh", "npm", "run", "dev"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # DB の構成を最新にする（db/init/*.sql を毎回適用して終了する）
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-canvas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-canvas}
+      POSTGRES_DB: ${POSTGRES_DB:-canvas}
+    volumes:
+      - ./db/init:/sql:ro
+      - ./scripts/db-migrate.sh:/usr/local/bin/db-migrate.sh:ro
+    command: ["sh", "/usr/local/bin/db-migrate.sh"]
     depends_on:
       db:
         condition: service_healthy
@@ -39,7 +58,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-canvas}
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
