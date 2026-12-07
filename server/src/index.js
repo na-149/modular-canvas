@@ -49,11 +49,11 @@ app.post("/api/auth/login", async (req, res) => {
       return res.status(401).json({ message: "認証に失敗しました" });
     }
     if (!(await bcrypt.compare(password, user.password_hash))) {
-      recordLogin(req, { success: false, identifier: id, userId: user.id, failureReason: "wrong_password" });
+      recordLogin(req, { success: false, identifier: id, user, failureReason: "wrong_password" });
       return res.status(401).json({ message: "認証に失敗しました" });
     }
 
-    recordLogin(req, { success: true, identifier: id, userId: user.id });
+    recordLogin(req, { success: true, identifier: id, user });
     const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
     res.json({
       token,
