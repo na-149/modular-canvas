@@ -195,10 +195,6 @@
   gap: 8px;
 }
 
-.settings-choices--3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .settings-choice {
   display: flex;
   align-items: center;

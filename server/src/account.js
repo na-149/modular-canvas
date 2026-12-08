@@ -24,7 +24,7 @@ const MAX_VERIFY_FAILURES = 5;
 const VERIFY_LOCK_MS = 10 * 60 * 1000;
 
 export const LANGUAGES = ["ja", "en"];
-export const THEMES = ["system", "light", "dark"];
+export const THEMES = ["light", "dark"];
 
 const query = (sql, params) => pool.query({ sql, timeout: DB_TIMEOUT_MS }, params);
 

@@ -1,14 +1,13 @@
 /* ============================================================
    デザイントークン
    色は light-dark(ライト, ダーク) で 1 か所に定義する。
-   どちらが使われるかは color-scheme で決まる:
-     既定               → 端末の設定に従う（light dark）
-     data-theme="light" → 常にライト
-     data-theme="dark"  → 常にダーク
+   どちらが使われるかは color-scheme で決まる（端末の設定には合わせない）:
+     既定・data-theme="light" → ライト
+     data-theme="dark"        → ダーク
    data-theme は src/theme/theme.ts と index.html の先読みスクリプトが <html> に付ける。
    ============================================================ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --c-bg: light-dark(#fafaf9, #0e0e10);
   --c-grid: light-dark(rgba(24, 24, 27, 0.08), rgba(250, 250, 250, 0.07));

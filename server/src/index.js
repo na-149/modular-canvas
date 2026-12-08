@@ -90,7 +90,7 @@ app.post("/api/auth/signup", async (req, res) => {
   const email = body.email.trim().toLowerCase();
   // 作成した時点の画面の言語・テーマをそのまま引き継ぐ（設定画面で後から変えられる）
   const language = LANGUAGES.includes(body.language) ? body.language : "ja";
-  const theme = THEMES.includes(body.theme) ? body.theme : "system";
+  const theme = THEMES.includes(body.theme) ? body.theme : "light";
   try {
     // 大文字・小文字の違いだけのユーザー名やメールアドレスも重複として扱う
     const conflict = await findConflict({ username, email });

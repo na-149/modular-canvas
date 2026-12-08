@@ -301,7 +301,7 @@ const MAX_FRAME_HEIGHT = 480;
 function CustomWidget({ html, title }: { html: string; title: string }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(160);
-  const scheme = document.documentElement.getAttribute("data-theme") ?? "light dark";
+  const scheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {

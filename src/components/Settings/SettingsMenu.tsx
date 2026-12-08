@@ -170,7 +170,6 @@ function SettingsPanel({ token, user, onUserUpdated, onClose }: SettingsMenuProp
 /* ---------- 一般: 言語・外観 ---------- */
 
 const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; Icon: () => ReactElement }[] = [
-  { value: "system", label: "settings.themeSystem", Icon: MonitorIcon },
   { value: "light", label: "settings.themeLight", Icon: SunIcon },
   { value: "dark", label: "settings.themeDark", Icon: MoonIcon },
 ];
@@ -213,7 +212,7 @@ function GeneralSection({ token, onUserUpdated }: { token: string; onUserUpdated
       <section className="settings-section">
         <h3 className="settings-section__title">{t("settings.appearance")}</h3>
         <p className="settings-section__note">{t("settings.appearanceNote")}</p>
-        <div className="settings-choices settings-choices--3" role="radiogroup" aria-label={t("settings.appearance")}>
+        <div className="settings-choices" role="radiogroup" aria-label={t("settings.appearance")}>
           {THEME_OPTIONS.map(({ value, label, Icon }) => (
             <label key={value} className="settings-choice settings-choice--icon">
               <input
@@ -631,15 +630,6 @@ function CheckIcon() {
   return (
     <svg {...iconProps} width={16} height={16} aria-hidden="true">
       <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  );
-}
-
-function MonitorIcon() {
-  return (
-    <svg {...iconProps}>
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
     </svg>
   );
 }

@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Language, MESSAGES, MessageKey } from "../i18n/messages";
-import { applyTheme, isThemePreference, loadThemePreference, saveThemePreference, ThemePreference } from "../theme/theme";
+import { applyTheme, loadThemePreference, saveThemePreference, ThemePreference, toThemePreference } from "../theme/theme";
 
 /**
  * 表示の設定（言語・テーマ）をアプリ全体で共有する。
@@ -63,7 +63,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === LANGUAGE_KEY && isLanguage(e.newValue)) setLanguageState(e.newValue);
-      if (e.key === "mc.theme") setThemeState(isThemePreference(e.newValue) ? e.newValue : "system");
+      if (e.key === "mc.theme") setThemeState(toThemePreference(e.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

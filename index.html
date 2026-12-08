@@ -3,21 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 既定は端末のダーク/ライト設定に従う。JS 読み込み前から効くので白いチラつきが出ない -->
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)" />
+    <!-- 既定はライト。ダークを選んでいるときは下のスクリプトが最初の描画より前に切り替える -->
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fafaf9" />
     <!-- 設定画面で選んだテーマと言語を最初の描画より前に反映する
          （キー名は src/theme/theme.ts・src/preferences/PreferencesProvider.tsx と合わせる） -->
     <script>
       try {
-        var t = localStorage.getItem("mc.theme");
+        var t = localStorage.getItem("mc.theme") === "dark" ? "dark" : "light";
         // ログイン前の画面（ログイン・アカウント作成）はライトで固定（useFixedTheme と合わせる）。
         // 未ログインならどのページもログイン画面に移るので、ログイン状態がなければライトにする
         var loggedIn = localStorage.getItem("mc.session") || sessionStorage.getItem("mc.session");
         var path = location.pathname;
         if (!loggedIn || path === "/login" || path === "/signup") t = "light";
-        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.setAttribute("data-theme", t);
+        if (t === "dark") document.querySelector('meta[name="theme-color"]').content = "#0e0e10";
         var l = localStorage.getItem("mc.lang");
         if (l === "ja" || l === "en") document.documentElement.lang = l;
       } catch (e) {}
