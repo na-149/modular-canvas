@@ -124,7 +124,7 @@ const STATUS_TEXT = {
 };
 
 /** "?result=%E5%A4%B1%E6%95%97" を "?result=失敗" のように読める形にする（壊れた表記はそのまま） */
-function readableUrl(url) {
+export function readableUrl(url) {
   try {
     return decodeURIComponent(url);
   } catch {

@@ -72,7 +72,7 @@ PC に MySQL（8.0 以上）を入れていて、そちらにデータを入れ�
 - `[注意]` と `[エラー]` だけ見たいとき: `docker compose logs backend | grep -E "注意|エラー"`
 - `.env` に `DEBUG=1` を書くと、エラーの詳しい発生場所（スタックトレース）も出ます
 - `.env` に `NO_COLOR=1` を書くと、色を付けずに出力します
-- ログインの記録は DB にも残ります（見方は [db/README.md](db/README.md)）
+- ログインの記録と、API への GET / POST などの記録（アクセス履歴）は DB にも残ります（見方は [db/README.md](db/README.md)）
 
 ## 管理画面（ログをリアルタイムで見る）
 
