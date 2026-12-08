@@ -1,0 +1,173 @@
+/**
+ * 上部バーの AI チャット（/api/chat）。Gemini API に中継し、返事を少しずつ画面へ流す。
+ *
+ *   POST /api/chat   { messages: [{ role: "user" | "assistant", content: "..." }, ...], language: "ja" | "en" }
+ *
+ * 返事は 1 行 1 つの JSON（NDJSON）で順に送る:
+ *   { "type": "text", "text": "..." }   返事の続き
+ *   { "type": "done" }                  おわり
+ *   { "type": "error", "code": "..." }  途中で失敗した（code は画面が自分の言語で説明を出すための目印）
+ * 始まる前の失敗は、ふつうの JSON エラー { code, message } で返す。
+ *
+ * API キーは .env の GEMINI_API_KEY（compose.yaml がバックエンドに渡す）。モデルは GEMINI_MODEL で変えられる。
+ * 会話はサーバーには残さない（画面が毎回それまでの会話を送る）。
+ */
+import express from "express";
+import jwt from "jsonwebtoken";
+import { ApiError, GoogleGenAI } from "@google/genai";
+import { log } from "./logger.js";
+
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/** 一度に送れる会話の長さ（費用と悪用の対策） */
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 4000;
+/** 1 人が 1 分間に送れる回数 */
+const MAX_REQUESTS_PER_MINUTE = 10;
+
+const SYSTEM_PROMPT = `You are the assistant built into "Modular Canvas", a web app.
+The user is talking to you through a small chat box in the app's top bar, so keep answers short and easy to read in a narrow panel.
+Write plain text. Short lists are fine, but avoid headings, tables and long code blocks unless the user asks for them.
+If you don't know something about this app, say so instead of guessing.`;
+
+const LANGUAGE_NOTE = {
+  ja: "Reply in Japanese unless the user writes in another language.",
+  en: "Reply in English unless the user writes in another language.",
+};
+
+/** 安全のための判定で返事が止められたときの理由（Gemini の finishReason） */
+const BLOCKED_REASONS = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY"]);
+
+/** ユーザー番号ごとの、直近 1 分間に送った時刻（メモリ上。再起動で消える） */
+const recentRequests = new Map();
+
+function tooManyRequests(userId) {
+  const now = Date.now();
+  const times = (recentRequests.get(userId) ?? []).filter((t) => now - t < 60_000);
+  if (times.length >= MAX_REQUESTS_PER_MINUTE) {
+    recentRequests.set(userId, times);
+    return true;
+  }
+  times.push(now);
+  recentRequests.set(userId, times);
+  return false;
+}
+
+/** 送られてきた会話を確かめる。おかしければ null */
+function readMessages(body) {
+  const messages = body?.messages;
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) return null;
+  for (const [i, m] of messages.entries()) {
+    const role = i % 2 === 0 ? "user" : "assistant"; // user から始まり、交互に並ぶ
+    if (m?.role !== role || typeof m.content !== "string") return null;
+    if (!m.content.trim() || m.content.length > MAX_MESSAGE_CHARS) return null;
+  }
+  if (messages.at(-1).role !== "user") return null;
+  // Gemini では AI 側の発言は "model"
+  return messages.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.content }] }));
+}
+
+/** Gemini API のエラーを、画面に渡す code に置き換える */
+function errorCode(err) {
+  if (err instanceof ApiError) {
+    if (err.status === 401 || err.status === 403) return "ai_auth_failed";
+    if (err.status === 429 || err.status === 503) return "ai_busy"; // 使える量を超えた・混み合っている
+    return "ai_failed";
+  }
+  if (err instanceof TypeError) return "ai_unreachable"; // fetch がつながらなかった
+  return "ai_failed";
+}
+
+let client = null;
+
+export function chatRouter(jwtSecret) {
+  const router = express.Router();
+
+  // ログイン中のユーザーだけを通す
+  router.use((req, res, next) => {
+    const token = req.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    try {
+      const payload = jwt.verify(token ?? "", jwtSecret);
+      if (payload.purpose) throw new Error("not a login token"); // 本人確認用のトークンでは使えない
+      req.userId = String(payload.sub);
+      req.username = `ユーザー番号 ${req.userId}`;
+      next();
+    } catch {
+      res.status(401).json({ code: "login_required", message: "ログインし直してください" });
+    }
+  });
+
+  router.post("/", async (req, res) => {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({ code: "ai_not_configured", message: "AI チャットは設定されていません（GEMINI_API_KEY）" });
+    }
+    const contents = readMessages(req.body);
+    if (!contents) return res.status(400).json({ code: "invalid_message", message: "メッセージの形が正しくありません" });
+    if (tooManyRequests(req.userId)) {
+      return res.status(429).json({ code: "too_many_requests", message: "少し待ってから送ってください" });
+    }
+
+    client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const language = req.body.language === "en" ? "en" : "ja";
+
+    // 画面を閉じるなどで接続が切れたら、Gemini への問い合わせも止める
+    const controller = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) controller.abort();
+    });
+
+    const send = (obj) => res.write(`${JSON.stringify(obj)}\n`);
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      res.status(200).set({
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no", // 途中のプロキシにためこませない
+      });
+      res.flushHeaders();
+    };
+
+    try {
+      const stream = await client.models.generateContentStream({
+        model: MODEL,
+        contents,
+        config: {
+          systemInstruction: `${SYSTEM_PROMPT}\n${LANGUAGE_NOTE[language]}`,
+          abortSignal: controller.signal,
+        },
+      });
+
+      let finishReason;
+      let blocked = false;
+      let usage;
+      for await (const chunk of stream) {
+        if (chunk.promptFeedback?.blockReason) blocked = true;
+        finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
+        usage = chunk.usageMetadata ?? usage;
+        const text = chunk.text;
+        if (text) {
+          start();
+          send({ type: "text", text });
+        }
+      }
+
+      start();
+      if (blocked || BLOCKED_REASONS.has(finishReason)) send({ type: "error", code: "ai_refused" });
+      else if (finishReason === "MAX_TOKENS") send({ type: "error", code: "ai_too_long" });
+      else send({ type: "done" });
+      log.info(
+        `AI チャット: ${req.username}（入力 ${usage?.promptTokenCount ?? "?"} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン）`,
+      );
+    } catch (err) {
+      if (controller.signal.aborted || res.destroyed) return; // 利用者が止めた
+      const code = errorCode(err);
+      log.warn(`AI チャットに失敗しました: ${req.username}（${code}: ${err.message}）`);
+      if (started) send({ type: "error", code });
+      else return res.status(code === "ai_busy" ? 503 : 502).json({ code, message: "AI から返事をもらえませんでした" });
+    }
+    res.end();
+  });
+
+  return router;
+}
