@@ -1,21 +1,30 @@
 /**
- * 認証 API。VITE_USE_MOCK=true でモック、それ以外は /api/auth/login を呼ぶ。
+ * 認証 API。VITE_USE_MOCK=true でモック、それ以外は /api/auth/... を呼ぶ。
+ * エラーは AuthError の code で表し、画面が今の言語で文言を出す。
  */
+import type { Language } from "../i18n/messages";
+import type { ThemePreference } from "../theme/theme";
 
 export interface LoginRequest {
   identifier: string; // ユーザー名またはメールアドレス
   password: string;
 }
 
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  /** 古い保存データでは無いことがある（ログインし直すか、起動時の読み直しで入る） */
+  username?: string;
+  /** admin なら管理画面（/admin）を開ける */
+  role?: "user" | "admin";
+  language?: Language;
+  theme?: ThemePreference;
+}
+
 export interface LoginResponse {
   token: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    /** admin なら管理画面（/admin）を開ける。古い保存データでは無いことがある */
-    role?: "user" | "admin";
-  };
+  user: SessionUser;
 }
 
 export interface SignupRequest {
@@ -23,18 +32,25 @@ export interface SignupRequest {
   name: string;
   email: string;
   password: string;
+  /** 作成した時点の画面の言語・テーマ（アカウントに保存される） */
+  language?: Language;
+  theme?: ThemePreference;
 }
 
-export type SignupField = keyof SignupRequest;
+export type SignupField = "username" | "name" | "email" | "password";
 
+/**
+ * code の例: invalid_credentials / login_failed / signup_failed /
+ *   username_invalid / name_invalid / email_invalid / password_weak / username_taken / email_taken
+ */
 export class AuthError extends Error {
   constructor(
-    message: string,
+    public readonly code: string,
     public readonly status?: number,
     /** どの入力欄の問題か（アカウント作成のとき） */
     public readonly field?: SignupField,
   ) {
-    super(message);
+    super(code);
     this.name = "AuthError";
   }
 }
@@ -55,12 +71,10 @@ export async function login(req: LoginRequest): Promise<LoginResponse> {
     const ok =
       MOCK_USER.identifier.includes(req.identifier.trim().toLowerCase()) &&
       req.password === MOCK_USER.password;
-    if (!ok) {
-      throw new AuthError("ユーザー名またはパスワードが正しくありません。", 401);
-    }
+    if (!ok) throw new AuthError("invalid_credentials", 401);
     return {
       token: "mock-token",
-      user: { id: "u_001", name: "Demo User", email: "demo@example.com", role: "user" },
+      user: { id: "u_001", username: "demo", name: "Demo User", email: "demo@example.com", role: "user" },
     };
   }
 
@@ -71,13 +85,7 @@ export async function login(req: LoginRequest): Promise<LoginResponse> {
     credentials: "include",
     body: JSON.stringify(req),
   });
-  if (!res.ok) {
-    const message =
-      res.status === 401
-        ? "ユーザー名またはパスワードが正しくありません。"
-        : "ログインに失敗しました。時間をおいて再度お試しください。";
-    throw new AuthError(message, res.status);
-  }
+  if (!res.ok) throw new AuthError(res.status === 401 ? "invalid_credentials" : "login_failed", res.status);
   return (await res.json()) as LoginResponse;
 }
 
@@ -87,7 +95,7 @@ export async function signup(req: SignupRequest): Promise<LoginResponse> {
     await sleep(700);
     return {
       token: "mock-token",
-      user: { id: "u_new", name: req.name, email: req.email, role: "user" },
+      user: { id: "u_new", username: req.username, name: req.name, email: req.email, role: "user" },
     };
   }
 
@@ -98,13 +106,8 @@ export async function signup(req: SignupRequest): Promise<LoginResponse> {
     body: JSON.stringify(req),
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: string; field?: SignupField };
-    // 400（入力の誤り）と 409（重複）はサーバーの説明をそのまま見せる
-    const message =
-      (res.status === 400 || res.status === 409) && body.message
-        ? `${body.message}。`
-        : "アカウントを作成できませんでした。時間をおいて再度お試しください。";
-    throw new AuthError(message, res.status, body.field);
+    const body = (await res.json().catch(() => ({}))) as { code?: string; field?: SignupField };
+    throw new AuthError(body.code ?? "signup_failed", res.status, body.field);
   }
   return (await res.json()) as LoginResponse;
 }

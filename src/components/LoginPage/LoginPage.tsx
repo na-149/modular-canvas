@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthError, login, LoginResponse } from "../../api/auth";
+import { usePreferences } from "../../preferences/PreferencesProvider";
 import "./LoginPage.css";
 
 interface LoginPageProps {
@@ -17,12 +18,13 @@ type FieldErrors = Partial<Record<"identifier" | "password", string>>;
  */
 const TEST_ACCOUNTS = import.meta.env.DEV
   ? [
-      { label: "テストアカウント", identifier: "demo", password: "password" },
-      { label: "管理者", identifier: "admin", password: "admin1234" },
+      { label: "login.demoTest", identifier: "demo", password: "password" } as const,
+      { label: "login.demoAdmin", identifier: "admin", password: "admin1234" } as const,
     ]
   : [];
 
 export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: LoginPageProps) {
+  const { t } = usePreferences();
   const uid = useId();
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -43,8 +45,8 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
 
   const validate = (): FieldErrors => {
     const errors: FieldErrors = {};
-    if (!identifier.trim()) errors.identifier = "ユーザー名またはメールアドレスを入力してください。";
-    if (!password) errors.password = "パスワードを入力してください。";
+    if (!identifier.trim()) errors.identifier = t("login.identifierRequired");
+    if (!password) errors.password = t("login.passwordRequired");
     return errors;
   };
 
@@ -65,8 +67,8 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
     } catch (err) {
       setFormError(
         err instanceof AuthError
-          ? err.message
-          : "サーバーに接続できませんでした。ネットワークを確認してください。",
+          ? t(err.code === "invalid_credentials" ? "login.invalid" : "login.failed")
+          : t("common.networkError"),
       );
       setPassword("");
       setSubmitting(false);
@@ -103,14 +105,14 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
         <div className="login__panel">
           <header className="login__header">
             <span className="brand-mark" aria-hidden="true" />
-            <h1 className="login__title">{appName} にサインイン</h1>
-            <p className="login__subtitle">アカウント情報を入力してください。</p>
+            <h1 className="login__title">{t("login.title", { app: appName })}</h1>
+            <p className="login__subtitle">{t("login.subtitle")}</p>
           </header>
 
           <form className="login__form" onSubmit={handleSubmit} noValidate>
             <div className="login__field">
               <label htmlFor={idInput} className="login__label">
-                ユーザー名またはメールアドレス
+                {t("login.identifier")}
               </label>
               <input
                 ref={identifierRef}
@@ -140,7 +142,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
 
             <div className="login__field">
               <label htmlFor={pwInput} className="login__label">
-                パスワード
+                {t("login.password")}
               </label>
               <div className="login__input-wrap">
                 <input
@@ -166,7 +168,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
                   type="button"
                   className="login__toggle"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "パスワードを隠す" : "パスワードを表示"}
+                  aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                   aria-pressed={showPassword}
                   aria-controls={pwInput}
                   disabled={submitting}
@@ -181,7 +183,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
               )}
               {capsLock && (
                 <p id={`${pwInput}-caps`} className="login__hint login__hint--warning" role="status">
-                  Caps Lock がオンになっています。
+                  {t("login.capsLock")}
                 </p>
               )}
             </div>
@@ -193,7 +195,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
                 onChange={(e) => setRemember(e.target.checked)}
                 disabled={submitting}
               />
-              <span>ログイン状態を保持する</span>
+              <span>{t("login.remember")}</span>
             </label>
 
             <div className="login__alert" role="alert">
@@ -208,12 +210,12 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
               aria-busy={submitting}
             >
               {submitting && <span className="login__spinner" aria-hidden="true" />}
-              <span>{submitting ? "サインイン中…" : "サインイン"}</span>
+              <span>{submitting ? t("login.submitting") : t("login.submit")}</span>
             </button>
           </form>
 
           <p className="login__switch">
-            アカウントをお持ちでない方は <Link to="/signup">アカウントを作成</Link>
+            {t("login.noAccount")} <Link to="/signup">{t("login.createAccount")}</Link>
           </p>
 
           {TEST_ACCOUNTS.length > 0 && (
@@ -227,12 +229,12 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
                     onClick={() => fillTestAccount(account)}
                     disabled={submitting}
                   >
-                    {account.label}を自動入力
+                    {t("login.demoFill", { label: t(account.label) })}
                   </button>
                 ))}
               </div>
               <p className="login__demo-note">
-                開発環境のみ表示 ·{" "}
+                {t("login.demoNote")} ·{" "}
                 {TEST_ACCOUNTS.map((account, i) => (
                   <span key={account.identifier}>
                     {i > 0 && "、"}
@@ -250,6 +252,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
 
 /** 広い画面で左側に出す、キャンバス上のモジュールを模した装飾 */
 export function Showcase({ appName }: { appName: string }) {
+  const { t } = usePreferences();
   return (
     <aside className="showcase" aria-hidden="true">
       <div className="showcase__brand">
@@ -289,9 +292,14 @@ export function Showcase({ appName }: { appName: string }) {
       </div>
 
       <p className="showcase__tagline">
-        モジュールを並べて、
-        <br />
-        自分だけのキャンバスを組み立てる。
+        {t("login.tagline")
+          .split("\n")
+          .map((line, i) => (
+            <span key={i}>
+              {i > 0 && <br />}
+              {line}
+            </span>
+          ))}
       </p>
     </aside>
   );

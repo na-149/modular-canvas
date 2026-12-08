@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import LoginPage from "./components/LoginPage/LoginPage";
 import HomePage from "./components/HomePage/HomePage";
 import AdminPage from "./components/AdminPage/AdminPage";
 import SignupPage from "./components/SignupPage/SignupPage";
-import { clearSession, loadSession, saveSession, Session } from "./auth/session";
-import type { LoginResponse } from "./api/auth";
+import { clearSession, loadSession, saveSession, Session, updateSessionUser } from "./auth/session";
+import type { LoginResponse, SessionUser } from "./api/auth";
+import { AccountError, fetchMe } from "./api/account";
+import { isLanguage, usePreferences } from "./preferences/PreferencesProvider";
+import { isThemePreference } from "./theme/theme";
 
 /** 未ログインで保護ページを開いたとき、ログイン後に戻る先を state で渡す */
 type LoginState = { from?: string } | null;
@@ -20,10 +23,49 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const navigate = useNavigate();
   const location = useLocation();
+  const { setLanguage, setTheme } = usePreferences();
+
+  /** アカウントに保存されている言語・テーマに画面を合わせる */
+  const applyUserPreferences = useCallback(
+    (user: SessionUser) => {
+      if (isLanguage(user.language)) setLanguage(user.language);
+      if (isThemePreference(user.theme)) setTheme(user.theme);
+    },
+    [setLanguage, setTheme],
+  );
+
+  /** 設定画面などでサーバー上の自分の情報が変わったとき */
+  const handleUserUpdated = useCallback((user: SessionUser) => {
+    const next = updateSessionUser(user);
+    if (next) setSession(next);
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    clearSession();
+    setSession(null);
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  // 開いたときに自分の情報を読み直す（別の端末で変えた名前や設定を反映する）
+  const token = session?.token;
+  useEffect(() => {
+    if (!token || !token.includes(".")) return; // モックのトークンは読み直さない
+    fetchMe(token).then(
+      (user) => {
+        handleUserUpdated(user);
+        applyUserPreferences(user);
+      },
+      (err) => {
+        // ユーザーが削除された・トークンが無効になったときはログイン画面へ
+        if (err instanceof AccountError && err.status === 401) handleLogout();
+      },
+    );
+  }, [token, handleUserUpdated, applyUserPreferences, handleLogout]);
 
   const handleLogin = (res: LoginResponse, remember: boolean) => {
     saveSession(res, remember);
     setSession(res);
+    applyUserPreferences(res.user);
     // 同じタブで遷移。replace なので「戻る」でログイン画面には戻らない。
     // 戻り先がなければ、管理者は管理画面へ
     const from = (location.state as LoginState)?.from;
@@ -36,12 +78,6 @@ export default function App() {
     saveSession(res, false);
     setSession(res);
     navigate("/", { replace: true });
-  };
-
-  const handleLogout = () => {
-    clearSession();
-    setSession(null);
-    navigate("/login", { replace: true });
   };
 
   return (
@@ -58,7 +94,12 @@ export default function App() {
         path="/"
         element={
           session ? (
-            <HomePage user={session.user} onLogout={handleLogout} />
+            <HomePage
+              token={session.token}
+              user={session.user}
+              onUserUpdated={handleUserUpdated}
+              onLogout={handleLogout}
+            />
           ) : (
             <Navigate
               to="/login"
@@ -74,7 +115,12 @@ export default function App() {
           !session ? (
             <Navigate to="/login" replace state={{ from: "/admin" } satisfies LoginState} />
           ) : session.user.role === "admin" ? (
-            <AdminPage token={session.token} user={session.user} onLogout={handleLogout} />
+            <AdminPage
+              token={session.token}
+              user={session.user}
+              onUserUpdated={handleUserUpdated}
+              onLogout={handleLogout}
+            />
           ) : (
             // 管理者でなければホームへ（API 側でも毎回権限を確かめている）
             <Navigate to="/" replace />

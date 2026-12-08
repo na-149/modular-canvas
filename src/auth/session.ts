@@ -44,3 +44,19 @@ export function clearSession(): void {
   localStorage.removeItem(KEY);
   sessionStorage.removeItem(KEY);
 }
+
+/** 保存中のセッションのユーザー情報だけを書き換える（設定画面でアカウント情報を変えたとき）。保存先はそのまま */
+export function updateSessionUser(user: Session["user"]): Session | null {
+  for (const store of [localStorage, sessionStorage]) {
+    const raw = store.getItem(KEY);
+    if (!raw) continue;
+    try {
+      const next: Session = { ...(JSON.parse(raw) as Session), user };
+      store.setItem(KEY, JSON.stringify(next));
+      return next;
+    } catch {
+      store.removeItem(KEY);
+    }
+  }
+  return null;
+}

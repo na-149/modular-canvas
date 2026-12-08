@@ -25,7 +25,9 @@ export function requireAdmin(jwtSecret) {
     const token = req.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
     let userId;
     try {
-      userId = Number(jwt.verify(token ?? "", jwtSecret).sub);
+      const payload = jwt.verify(token ?? "", jwtSecret);
+      if (payload.purpose) throw new Error("本人確認用のトークンはログインの代わりにできない");
+      userId = Number(payload.sub);
     } catch {
       return res.status(401).json({ message: "ログインし直してください" });
     }

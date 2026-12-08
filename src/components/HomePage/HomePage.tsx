@@ -1,14 +1,23 @@
 import { Link } from "react-router-dom";
-import type { LoginResponse } from "../../api/auth";
+import type { SessionUser } from "../../api/auth";
+import { usePreferences } from "../../preferences/PreferencesProvider";
+import SettingsMenu from "../Settings/SettingsMenu";
 import "./HomePage.css";
 
 interface HomePageProps {
-  user: LoginResponse["user"];
+  token: string;
+  user: SessionUser;
+  onUserUpdated: (user: SessionUser) => void;
   onLogout: () => void;
 }
 
-/** ログイン後の仮画面。キャンバス本体ができたら差し替える。 */
-export default function HomePage({ user, onLogout }: HomePageProps) {
+/**
+ * ログイン後の画面。文字は上部のバーにだけ出し、下のキャンバス（パレット）は空けておく。
+ * バーの右端の歯車マークから設定を開く。
+ */
+export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
+  const { t } = usePreferences();
+
   return (
     <div className="home">
       <header className="home__bar">
@@ -17,26 +26,24 @@ export default function HomePage({ user, onLogout }: HomePageProps) {
           Modular Canvas
         </div>
         <div className="home__user">
+          {user.role === "admin" && (
+            <Link to="/admin" className="home__btn">
+              {t("common.adminConsole")}
+            </Link>
+          )}
           <span className="home__avatar" aria-hidden="true">
             {user.name.slice(0, 1).toUpperCase()}
           </span>
-          {user.role === "admin" && (
-            <Link to="/admin" className="home__logout">
-              管理画面
-            </Link>
-          )}
           <span className="home__name">{user.name}</span>
-          <button type="button" className="home__logout" onClick={onLogout}>
-            ログアウト
+          <button type="button" className="home__btn" onClick={onLogout}>
+            {t("common.logout")}
           </button>
+          <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
         </div>
       </header>
 
-      <main className="home__main">
-        <h1 className="home__title">ようこそ、{user.name} さん</h1>
-        <p className="home__text">{user.email} でサインインしています。</p>
-        <p className="home__text home__text--muted">キャンバスは準備中です。</p>
-      </main>
+      {/* キャンバス。ここには情報を置かない */}
+      <main className="home__main" aria-label={t("common.canvas")} />
     </div>
   );
 }

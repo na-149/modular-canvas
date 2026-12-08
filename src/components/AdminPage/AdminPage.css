@@ -478,8 +478,8 @@
 }
 
 .pill--ok {
-  color: #15803d;
-  background: rgba(22, 163, 74, 0.1);
+  color: var(--c-success-strong);
+  background: var(--c-success-bg);
 }
 
 .pill--ng {
@@ -490,13 +490,6 @@
 .pill--admin {
   color: var(--c-brand);
   background: var(--c-brand-soft);
-}
-
-@media (prefers-color-scheme: dark) {
-  .pill--ok {
-    color: #4ade80;
-    background: rgba(74, 222, 128, 0.12);
-  }
 }
 
 @media (max-width: 640px) {

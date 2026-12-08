@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { LoginResponse } from "../../api/auth";
+import type { SessionUser } from "../../api/auth";
 import {
   AdminAuthError,
   AdminUser,
@@ -11,11 +11,13 @@ import {
   openAdminStream,
   ServerLog,
 } from "../../api/admin";
+import SettingsMenu from "../Settings/SettingsMenu";
 import "./AdminPage.css";
 
 interface AdminPageProps {
   token: string;
-  user: LoginResponse["user"];
+  user: SessionUser;
+  onUserUpdated: (user: SessionUser) => void;
   onLogout: () => void;
 }
 
@@ -32,7 +34,7 @@ const STATUS_TEXT: Record<StreamStatus, string> = {
 };
 
 /** 管理者用の画面。サーバーログ・ログイン履歴・アカウントをリアルタイムで見る */
-export default function AdminPage({ token, user, onLogout }: AdminPageProps) {
+export default function AdminPage({ token, user, onUserUpdated, onLogout }: AdminPageProps) {
   // 開いているタブは URL の # に残す（再読み込みしても同じタブ）
   const [tab, setTab] = useState<Tab>(() => {
     const hash = window.location.hash.slice(1);
@@ -139,6 +141,7 @@ export default function AdminPage({ token, user, onLogout }: AdminPageProps) {
           <button type="button" className="admin__btn" onClick={onLogout}>
             ログアウト
           </button>
+          <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
         </div>
       </header>
 
