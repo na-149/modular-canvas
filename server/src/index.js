@@ -8,6 +8,7 @@ import { adminRouter, notifyUsersChanged, syncAdminPassword } from "./admin.js";
 import { signupProblem } from "./passwordPolicy.js";
 import { accountRouter, findConflict, LANGUAGES, publicUser, THEMES } from "./account.js";
 import { accessLogger } from "./accessLog.js";
+import { chatRouter } from "./chat.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
@@ -121,6 +122,9 @@ app.post("/api/auth/signup", async (req, res) => {
 
 // 自分の設定（歯車マークの設定画面）。中身は account.js
 app.use("/api/account", accountRouter(JWT_SECRET));
+
+// 上部バーの AI チャット。中身は chat.js
+app.use("/api/chat", chatRouter(JWT_SECRET));
 
 // 管理画面用（管理者だけ）。中身は admin.js
 app.use("/api/admin", adminRouter(JWT_SECRET));

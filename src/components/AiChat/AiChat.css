@@ -1,0 +1,221 @@
+/* 上部バーの AI チャット。バーには入力欄だけ、会話はその真下のパネルに出す */
+.ai-chat {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.ai-chat__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+}
+
+.ai-chat__bar:focus-within {
+  background: var(--c-surface);
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 3px var(--c-brand-soft);
+}
+
+.ai-chat__icon {
+  flex: none;
+  color: var(--c-brand);
+}
+
+.ai-chat__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.ai-chat__input::placeholder {
+  color: var(--c-text-muted);
+}
+
+.ai-chat__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ai-chat__send:hover:not(:disabled) {
+  background: var(--c-primary-hover);
+}
+
+.ai-chat__send:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ai-chat__send:focus-visible,
+.ai-chat__head-btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+/* 会話のパネル（入力欄の真下に重ねる） */
+.ai-chat__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, calc(100dvh - 96px));
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.ai-chat__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.ai-chat__title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-chat__head-btn {
+  height: 28px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ai-chat__head-btn:hover {
+  color: var(--c-text);
+  background: var(--c-surface-muted);
+}
+
+.ai-chat__close {
+  width: 28px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ai-chat__list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ai-chat__msg {
+  max-width: 88%;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 14px;
+}
+
+.ai-chat__msg--user {
+  align-self: flex-end;
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border-bottom-right-radius: 4px;
+}
+
+.ai-chat__msg--assistant {
+  align-self: flex-start;
+  background: var(--c-surface-muted);
+  border-bottom-left-radius: 4px;
+}
+
+/* 返事を待っているあいだの「…」 */
+.ai-chat__typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.ai-chat__typing span {
+  width: 6px;
+  height: 6px;
+  background: var(--c-text-muted);
+  border-radius: 50%;
+  animation: ai-chat-dot 1.2s infinite ease-in-out;
+}
+
+.ai-chat__typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ai-chat__typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ai-chat-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat__typing span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.ai-chat__error {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+  border-radius: var(--radius-md);
+}
+
+.ai-chat__note {
+  margin: 0;
+  padding: 8px 16px 10px;
+  font-size: 11px;
+  color: var(--c-text-muted);
+  border-top: 1px solid var(--c-border);
+}

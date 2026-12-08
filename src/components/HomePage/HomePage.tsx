@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import SettingsMenu from "../Settings/SettingsMenu";
+import AiChat from "../AiChat/AiChat";
 import "./HomePage.css";
 
 interface HomePageProps {
@@ -13,7 +14,7 @@ interface HomePageProps {
 
 /**
  * ログイン後の画面。文字は上部のバーにだけ出し、下のキャンバス（パレット）は空けておく。
- * バーの右端の歯車マークから設定を開く。
+ * バーの真ん中に AI チャットの入力欄、右端に設定の歯車マークを置く。
  */
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
@@ -25,6 +26,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
           <span className="brand-mark" aria-hidden="true" />
           Modular Canvas
         </div>
+        <AiChat token={token} onLoginRequired={onLogout} />
         <div className="home__user">
           {user.role === "admin" && (
             <Link to="/admin" className="home__btn">

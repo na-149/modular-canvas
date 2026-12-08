@@ -134,6 +134,21 @@ const ja = {
   "account.changedName": "表示名",
   "account.changedEmail": "メールアドレス",
   "account.changedPassword": "パスワード",
+
+  // 上部バーの AI チャット
+  "chat.label": "AI チャット",
+  "chat.placeholder": "AI に質問する…",
+  "chat.send": "送信",
+  "chat.stop": "止める",
+  "chat.newChat": "新しい会話",
+  "chat.thinking": "返事を書いています",
+  "chat.note": "AI の答えはまちがえることがあります。大事なことは確かめてください。",
+  "chat.errorNotConfigured": "AI チャットはまだ使えるようになっていません。管理者に連絡してください。",
+  "chat.errorTooMany": "続けて送りすぎました。1 分ほど待ってから送ってください。",
+  "chat.errorBusy": "AI が混み合っています。少し待ってから送ってください。",
+  "chat.errorRefused": "この内容にはお答えできませんでした。聞き方を変えてみてください。",
+  "chat.errorTooLong": "会話が長くなりすぎました。「新しい会話」から始め直してください。",
+  "chat.errorFailed": "AI から返事をもらえませんでした。時間をおいて再度お試しください。",
 };
 
 export type MessageKey = keyof typeof ja;
@@ -262,6 +277,20 @@ const en: Record<MessageKey, string> = {
   "account.changedName": "display name",
   "account.changedEmail": "email",
   "account.changedPassword": "password",
+
+  "chat.label": "AI chat",
+  "chat.placeholder": "Ask AI…",
+  "chat.send": "Send",
+  "chat.stop": "Stop",
+  "chat.newChat": "New chat",
+  "chat.thinking": "Writing a reply",
+  "chat.note": "AI can make mistakes. Check anything important.",
+  "chat.errorNotConfigured": "AI chat isn't set up yet. Please contact the administrator.",
+  "chat.errorTooMany": "You've sent too many messages in a row. Wait about a minute and try again.",
+  "chat.errorBusy": "The AI is busy right now. Wait a moment and try again.",
+  "chat.errorRefused": "The AI couldn't answer this. Try asking in a different way.",
+  "chat.errorTooLong": "This conversation is too long. Start over with \"New chat\".",
+  "chat.errorFailed": "Couldn't get a reply from the AI. Please try again later.",
 };
 
 export type Language = "ja" | "en";
