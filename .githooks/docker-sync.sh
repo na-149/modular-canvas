@@ -28,7 +28,8 @@ fi
 
 if has '^db/init/'; then
   say "DB の構成が変わったため、migrate を実行します…"
-  docker compose run --rm migrate || say "migrate に失敗しました。docker compose logs migrate を確認してください"
+  # -T: 端末（TTY）を使わない。Git Bash（mintty）や git の hook から動かしても止まらないように
+  docker compose run --rm -T migrate || say "migrate に失敗しました。docker compose logs migrate を確認してください"
 fi
 
 restart=""
