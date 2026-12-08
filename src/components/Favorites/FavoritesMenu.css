@@ -1,0 +1,90 @@
+/* お気に入りの一覧（パネルの形は AiChat.css の .ai-chat を使う） */
+.favorites:focus {
+  outline: none;
+}
+
+.favorites__icon {
+  display: inline-flex;
+  color: var(--c-warning);
+}
+
+.favorites__count {
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+  border-radius: 999px;
+}
+
+.favorites__empty {
+  margin: auto 24px;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.favorites__list {
+  flex: 1;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.favorites__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+}
+
+.favorites__item + .favorites__item {
+  margin-top: 8px;
+}
+
+.favorites__info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.favorites__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.favorites__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.favorites__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-danger);
+}
+
+/* ウィジェットの見出しの ☆ */
+.widget__star {
+  display: inline-grid;
+  place-items: center;
+}
+
+.widget__star--on {
+  color: var(--c-warning);
+}
+
+.widget__star--on:hover {
+  color: var(--c-warning);
+}

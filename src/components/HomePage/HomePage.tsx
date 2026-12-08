@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
@@ -5,6 +6,8 @@ import SettingsMenu from "../Settings/SettingsMenu";
 import AiChat from "../AiChat/AiChat";
 import Canvas from "../Canvas/Canvas";
 import { useCanvas } from "../Canvas/useCanvas";
+import FavoritesMenu from "../Favorites/FavoritesMenu";
+import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import "./HomePage.css";
 
 interface HomePageProps {
@@ -16,47 +19,60 @@ interface HomePageProps {
 
 /**
  * ログイン後の画面。文字は上部のバーにだけ出し、下のキャンバス（パレット）は空けておく。
- * バーの右側に AI チャットを開くボタン、右端に設定の歯車マークを置く。
+ * バーの右側に AI チャットとお気に入りを開くボタン、右端に設定の歯車マークを置く。
+ * AI チャットとお気に入りのパネルは同じ場所に開くので、どちらか一方だけを開く。
  */
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
   const canvas = useCanvas(token, onLogout);
+  const favorites = useFavoritesState(token, onLogout);
+  const [panel, setPanel] = useState<"chat" | "favorites" | null>(null);
+  const panelSetter = (name: "chat" | "favorites") => (open: boolean) => setPanel(open ? name : null);
 
   return (
-    <div className="home">
-      <header className="home__bar">
-        <div className="home__brand">
-          <span className="brand-mark" aria-hidden="true" />
-          Modular Canvas
-        </div>
-        <div className="home__user">
-          <AiChat token={token} onLoginRequired={onLogout} onPlaceWidget={canvas.place} />
-          {user.role === "admin" && (
-            <Link to="/admin" className="home__btn">
-              {t("common.adminConsole")}
-            </Link>
-          )}
-          <span className="home__avatar" aria-hidden="true">
-            {user.name.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="home__name">{user.name}</span>
-          <button type="button" className="home__btn" onClick={onLogout}>
-            {t("common.logout")}
-          </button>
-          <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
-        </div>
-      </header>
+    <FavoritesProvider value={favorites}>
+      <div className="home">
+        <header className="home__bar">
+          <div className="home__brand">
+            <span className="brand-mark" aria-hidden="true" />
+            Modular Canvas
+          </div>
+          <div className="home__user">
+            <AiChat
+              token={token}
+              onLoginRequired={onLogout}
+              onPlaceWidget={canvas.place}
+              open={panel === "chat"}
+              onOpenChange={panelSetter("chat")}
+            />
+            <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
+            {user.role === "admin" && (
+              <Link to="/admin" className="home__btn">
+                {t("common.adminConsole")}
+              </Link>
+            )}
+            <span className="home__avatar" aria-hidden="true">
+              {user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="home__name">{user.name}</span>
+            <button type="button" className="home__btn" onClick={onLogout}>
+              {t("common.logout")}
+            </button>
+            <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
+          </div>
+        </header>
 
-      {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
-      <Canvas
-        canvasRef={canvas.canvasRef}
-        widgets={canvas.widgets}
-        error={canvas.error}
-        onBringToFront={canvas.bringToFront}
-        onMove={canvas.move}
-        onStateChange={canvas.changeState}
-        onRemove={canvas.remove}
-      />
-    </div>
+        {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
+        <Canvas
+          canvasRef={canvas.canvasRef}
+          widgets={canvas.widgets}
+          error={canvas.error ?? favorites.error}
+          onBringToFront={canvas.bringToFront}
+          onMove={canvas.move}
+          onStateChange={canvas.changeState}
+          onRemove={canvas.remove}
+        />
+      </div>
+    </FavoritesProvider>
   );
 }

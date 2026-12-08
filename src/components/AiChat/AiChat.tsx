@@ -11,6 +11,9 @@ interface AiChatProps {
   onLoginRequired: () => void;
   /** ウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す */
   onPlaceWidget: (widget: Widget, state: WidgetState) => Promise<MessageKey | null>;
+  /** パネルが開いているか（お気に入りのパネルと同時に開かないよう、HomePage が持つ） */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 /** チャットの中のウィジェット。中身（メモの文など）はキャンバスに置くときに一緒に渡す */
@@ -57,7 +60,7 @@ const toApi = (messages: Message[]): ChatMessage[] =>
  * 「〇〇を作って」と頼むと、AI が作ったウィジェットがチャットの中に届き、そのまま使える。
  * Esc・「×」・もう一度ボタンを押すと閉じる。会話はこのタブを開いているあいだだけ残る。
  */
-export default function AiChat({ token, onLoginRequired, onPlaceWidget }: AiChatProps) {
+export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, onOpenChange: setOpen }: AiChatProps) {
   const { t, language } = usePreferences();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -66,7 +69,6 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget }: AiChat
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(0);
 
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);

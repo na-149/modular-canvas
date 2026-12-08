@@ -2,6 +2,7 @@ import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useRef, useStat
 import type { TodoEntry, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import { FavoriteButton } from "../Favorites/favorites";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -14,7 +15,7 @@ interface WidgetCardProps {
   widget: Widget;
   state: WidgetState;
   onStateChange: (state: WidgetState) => void;
-  /** 見出しの右に並べるボタン（キャンバスに置く・取り除く など） */
+  /** 見出しの右に並べるボタン（キャンバスから取り除く など）。お気に入りの ☆ はいつも付く */
   actions?: ReactNode;
   /** 見出しに付ける属性（キャンバスではドラッグで動かす取っ手にする） */
   headerProps?: HTMLAttributes<HTMLElement>;
@@ -28,6 +29,7 @@ export default function WidgetCard({ widget, state, onStateChange, actions, head
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
+        <FavoriteButton widget={widget} state={state} />
         {actions}
       </header>
       <div className="widget__body">

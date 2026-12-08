@@ -157,6 +157,20 @@ const ja = {
   "chat.placing": "置いています…",
   "chat.placed": "キャンバスに置きました",
 
+  // お気に入り
+  "favorites.label": "お気に入り",
+  "favorites.register": "お気に入りに登録",
+  "favorites.registered": "お気に入りに登録済み（押すと外す）",
+  "favorites.addTo": "「{title}」をお気に入りに登録する",
+  "favorites.removeFrom": "「{title}」をお気に入りから外す",
+  "favorites.empty": "ウィジェットの見出しにある ☆ を押すと、ここに登録されます。登録したものは何度でもキャンバスに置けます。",
+  "favorites.unregister": "登録を外す",
+  "favorites.confirmRemove": "「{title}」をお気に入りから外しますか？",
+  "favorites.placeLabel": "「{title}」をキャンバスに置く",
+  "favorites.placedShort": "置きました",
+  "favorites.errorTooMany": "お気に入りに登録できるのは 100 個までです。いらないものを外してください。",
+  "favorites.errorFailed": "お気に入りを保存できませんでした。時間をおいて再度お試しください。",
+
   // キャンバス
   "canvas.moveHint": "ドラッグで動かせます",
   "canvas.moveLabel": "{title}（矢印キーで動かせます）",
@@ -331,6 +345,19 @@ const en: Record<MessageKey, string> = {
   "chat.place": "Place on canvas",
   "chat.placing": "Placing…",
   "chat.placed": "Placed on the canvas",
+
+  "favorites.label": "Favorites",
+  "favorites.register": "Add to favorites",
+  "favorites.registered": "In favorites (click to remove)",
+  "favorites.addTo": "Add \"{title}\" to favorites",
+  "favorites.removeFrom": "Remove \"{title}\" from favorites",
+  "favorites.empty": "Press the ☆ on a widget's header to add it here. You can place a favorite on the canvas as many times as you like.",
+  "favorites.unregister": "Remove",
+  "favorites.confirmRemove": "Remove \"{title}\" from favorites?",
+  "favorites.placeLabel": "Place \"{title}\" on the canvas",
+  "favorites.placedShort": "Placed",
+  "favorites.errorTooMany": "You can have up to 100 favorites. Remove some you no longer need.",
+  "favorites.errorFailed": "Couldn't save your favorites. Please try again later.",
 
   "canvas.moveHint": "Drag to move",
   "canvas.moveLabel": "{title} (move with the arrow keys)",
