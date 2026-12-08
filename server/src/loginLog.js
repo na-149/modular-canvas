@@ -33,10 +33,10 @@ export function recordLogin(req, { success, identifier = null, user = null, fail
   else log.warn(`ログイン失敗: ${who} ${REASON_TEXT[failureReason] ?? failureReason} ${from}`);
 
   logPool
-    .query(
+    .execute(
       `INSERT INTO login_logs
          (success, identifier, user_id, user_name, failure_reason, ip, user_agent, browser, os)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         success,
         identifier?.slice(0, 255) ?? null,

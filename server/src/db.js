@@ -1,15 +1,21 @@
-import pg from "pg";
+import mysql from "mysql2/promise";
 import { log } from "./logger.js";
 
-// アプリ本体の DB。例: postgres://canvas:canvas@db:5432/canvas
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const options = {
+  connectionLimit: 10,
+  enableKeepAlive: true,
+  charset: "utf8mb4",
+  timezone: "Z", // DB には UTC で保存する
+  // MySQL 8.4 の標準のログイン方式（caching_sha2_password）で、初回だけサーバーの公開鍵を受け取る。
+  // Docker の内部ネットワークだけで通信する開発用の設定。本番では TLS（ssl オプション）で接続すること
+  allowPublicKeyRetrieval: true,
+};
 
-// ログ用 DB。例: postgres://canvas:canvas@db:5432/canvas_logs
-export const logPool = new pg.Pool({ connectionString: process.env.LOG_DATABASE_URL });
+// アプリ本体の DB。例: mysql://canvas:canvas@db:3306/canvas
+export const pool = mysql.createPool({ uri: process.env.DATABASE_URL, ...options });
 
-// 待機中の接続が切れたとき（DB の再起動など）。放っておくとプロセスが落ちるので記録だけする
-pool.on("error", (err) => log.error("データベース（アプリ用）との接続が切れました", err));
-logPool.on("error", (err) => log.error("データベース（ログ用）との接続が切れました", err));
+// ログ用 DB。例: mysql://canvas:canvas@db:3306/canvas_logs
+export const logPool = mysql.createPool({ uri: process.env.LOG_DATABASE_URL, ...options });
 
 /** 起動時に両方の DB へつながるか確かめて、結果をログに出す */
 export async function checkDatabases() {
@@ -18,7 +24,7 @@ export async function checkDatabases() {
     ["ログ用", logPool],
   ]) {
     try {
-      const { rows } = await p.query("SELECT current_database() AS name");
+      const [rows] = await p.query("SELECT DATABASE() AS name");
       log.info(`データベース（${label}: ${rows[0].name}）に接続しました`);
     } catch (err) {
       log.error(`データベース（${label}）に接続できません`, err);

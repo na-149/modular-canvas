@@ -1,6 +1,6 @@
 # Modular Canvas
 
-React + Vite（フロントエンド）、Express（API）、PostgreSQL を Docker Compose でまとめて動かす開発環境です。
+React + Vite（フロントエンド）、Express（API）、MySQL を Docker Compose でまとめて動かす開発環境です。
 
 ## はじめに（最初の1回だけ）
 
@@ -16,7 +16,9 @@ docker compose up -d --build
 
 - アプリ: http://localhost:5173 （開発用アカウント: `demo` / `password`）
 - API の疎通確認: http://localhost:3000/api/health
-- DB: `localhost:5432`（ユーザー・パスワード・DB 名はすべて `canvas`）
+- DB（MySQL 8.4）: `localhost:3307`（ユーザー・パスワード・DB 名はすべて `canvas`。管理者は `root` / `root`）
+  - PC に MySQL を入れている場合の 3306 とぶつからないよう、3307 にしています。変えたいときは `.env` の `MYSQL_PORT` を書き換えます
+  - 中身を直接見るとき: `docker compose exec db mysql -ucanvas -pcanvas canvas`
 
 ## ふだんの使い方
 
@@ -70,9 +72,13 @@ docker compose up -d --build
 `db/init/*.sql` は `docker compose up` のたびにファイル名の順で全部実行されます。
 何度実行しても同じ結果になるように書いてください。
 
-- `CREATE TABLE IF NOT EXISTS ...`
-- `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`
-- `INSERT ... ON CONFLICT DO NOTHING`
+- `CREATE DATABASE IF NOT EXISTS ...` / `CREATE TABLE IF NOT EXISTS ...`
+- `CREATE OR REPLACE VIEW ...`
+- `INSERT IGNORE INTO ...`
+- 時刻は UTC で保存します（`DEFAULT (UTC_TIMESTAMP(3))`）。日本時間で見せたいときは `CONVERT_TZ(列, '+00:00', '+09:00')`
+
+MySQL には `ADD COLUMN IF NOT EXISTS` がありません。あとから列を足すときは、新しいファイル（例: `03_add_xxx.sql`）を作り、
+`information_schema.COLUMNS` で列があるか確かめてから `ALTER TABLE` を実行するように書きます。
 
 ## 開発の進め方
 

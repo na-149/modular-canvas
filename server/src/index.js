@@ -38,12 +38,12 @@ app.post("/api/auth/login", async (req, res) => {
 
   const id = identifier.trim().toLowerCase();
   try {
-    const { rows } = await pool.query(
+    const [rows] = await pool.execute(
       `SELECT id, name, email, password_hash
          FROM users
-        WHERE lower(username) = $1 OR lower(email) = $1
+        WHERE lower(username) = ? OR lower(email) = ?
         LIMIT 1`,
-      [id],
+      [id, id],
     );
     const user = rows[0];
     if (!user) {

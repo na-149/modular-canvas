@@ -22,8 +22,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/${POSTGRES_DB:-canvas}
-      LOG_DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/canvas_logs
+      DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@db:3306/canvas
+      LOG_DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@db:3306/canvas_logs
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
       DEBUG: ${DEBUG:-}       # 1 にするとスタックトレース等の詳細ログも出す
       NO_COLOR: ${NO_COLOR:-} # 1 にするとログを色分けしない
@@ -39,11 +39,9 @@ services:
 
   # DB の構成を最新にする（db/init/*.sql を毎回適用して終了する）
   migrate:
-    image: postgres:16-alpine
+    image: mysql:8.4
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-canvas}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-canvas}
-      POSTGRES_DB: ${POSTGRES_DB:-canvas}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
     volumes:
       - ./db/init:/sql:ro
       - ./scripts/db-migrate.sh:/usr/local/bin/db-migrate.sh:ro
@@ -53,20 +51,29 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:16-alpine
+    image: mysql:8.4
     ports:
-      - "5432:5432" # VS Code の PostgreSQL 拡張から localhost:5432 で接続可
+      # PC 側は 3307（PC に入っている MySQL の 3306 とぶつからないように）。
+      # VS Code の拡張などからは localhost:3307 で接続する
+      - "${MYSQL_PORT:-3307}:3306"
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-canvas}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-canvas}
-      POSTGRES_DB: ${POSTGRES_DB:-canvas}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: canvas
+      MYSQL_USER: canvas
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-canvas}
+      TZ: Asia/Tokyo # MySQL 自体のログの時刻を日本時間にする（データは UTC で保存）
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # 初回の初期化中は TCP で受け付けないので、127.0.0.1 で確かめる
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 3s
       timeout: 3s
-      retries: 10
+      retries: 30
+      start_period: 30s
 
 volumes:
-  db-data:
+  mysql-data:
