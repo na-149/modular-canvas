@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { checkDatabases, DB_TIMEOUT_MS, logPool, pool } from "./db.js";
 import { log, requestLogger } from "./logger.js";
 import { recordLogin } from "./loginLog.js";
+import { adminRouter, syncAdminPassword } from "./admin.js";
 
 const app = express();
 app.use(requestLogger);
@@ -40,7 +41,7 @@ app.post("/api/auth/login", async (req, res) => {
   try {
     const [rows] = await pool.query(
       {
-        sql: `SELECT id, name, email, password_hash
+        sql: `SELECT id, name, email, role, password_hash
                 FROM users
                WHERE lower(username) = ? OR lower(email) = ?
                LIMIT 1`,
@@ -62,7 +63,7 @@ app.post("/api/auth/login", async (req, res) => {
     const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
     res.json({
       token,
-      user: { id: String(user.id), name: user.name, email: user.email },
+      user: { id: String(user.id), name: user.name, email: user.email, role: user.role },
     });
   } catch (err) {
     log.error("ログイン処理中にエラーが発生しました", err);
@@ -70,6 +71,9 @@ app.post("/api/auth/login", async (req, res) => {
     res.status(500).json({ message: "サーバーエラー" });
   }
 });
+
+// 管理画面用（管理者だけ）。中身は admin.js
+app.use("/api/admin", adminRouter(JWT_SECRET));
 
 // 送られてきた JSON が壊れている等、ルートに届く前のエラー
 // eslint-disable-next-line no-unused-vars
@@ -87,7 +91,7 @@ const server = app.listen(PORT, () => {
   if (JWT_SECRET === "dev-secret-change-me") {
     log.warn("JWT_SECRET が開発用の初期値のままです。本番では必ず変更してください");
   }
-  checkDatabases();
+  checkDatabases().then(syncAdminPassword);
 });
 
 server.on("error", (err) => {

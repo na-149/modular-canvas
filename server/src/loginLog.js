@@ -52,5 +52,53 @@ export function recordLogin(req, { success, identifier = null, user = null, fail
         os,
       ],
     )
+    // 保存できたら、管理画面へ（ビュー「ログイン履歴」と同じ形で）すぐ知らせる
+    .then(async ([result]) => {
+      if (loginListeners.size === 0) return;
+      const [row] = await fetchLoginHistory({ id: result.insertId });
+      if (row) for (const fn of loginListeners) fn(row);
+    })
     .catch((err) => log.error("ログイン履歴をデータベースに保存できませんでした", err));
+}
+
+const loginListeners = new Set();
+
+/** 新しいログイン記録が保存されるたびに fn(row) を呼ぶ。戻り値の関数で解除 */
+export function onLoginRecorded(fn) {
+  loginListeners.add(fn);
+  return () => loginListeners.delete(fn);
+}
+
+/**
+ * ログイン履歴を新しい順に読む。表示の言い回しはビュー「ログイン履歴」（db/init/02_logs.sql）に任せ、
+ * プログラムで扱いやすい英語のキーに直して返す。
+ *
+ * @param {{ id?: number, userId?: number, result?: "成功" | "失敗", limit?: number }} [filter]
+ */
+export async function fetchLoginHistory({ id, userId, result, limit = 200 } = {}) {
+  const conditions = [
+    ["v.`番号` = ?", id],
+    ["l.user_id = ?", userId],
+    // 文字列の「成功 / 失敗」で比べると照合順序の違いでエラーになるので、元の列で比べる
+    ["l.success = ?", result === undefined ? undefined : result === "成功"],
+  ].filter(([, value]) => value !== undefined);
+  const where = conditions.map(([sql]) => sql);
+  const params = [...conditions.map(([, value]) => value), limit];
+
+  const [rows] = await logPool.query(
+    {
+      sql: `SELECT v.\`番号\` AS id, v.\`日時（日本時間）\` AS time, v.\`結果\` AS result,
+                   v.\`内容\` AS reason, v.\`入力されたID\` AS identifier, l.user_id AS userId,
+                   v.\`ユーザー名\` AS userName, v.\`接続元IP\` AS ip, v.\`接続元の種類\` AS network,
+                   v.\`ブラウザ\` AS browser, v.\`OS\` AS os
+              FROM \`ログイン履歴\` v
+              JOIN login_logs l ON l.id = v.\`番号\`
+             ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+             ORDER BY v.\`番号\` DESC
+             LIMIT ?`,
+      timeout: DB_TIMEOUT_MS,
+    },
+    params,
+  );
+  return rows;
 }

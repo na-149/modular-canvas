@@ -9,7 +9,13 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
-  user: { id: string; name: string; email: string };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    /** admin なら管理画面（/admin）を開ける。古い保存データでは無いことがある */
+    role?: "user" | "admin";
+  };
 }
 
 export class AuthError extends Error {
@@ -40,7 +46,7 @@ export async function login(req: LoginRequest): Promise<LoginResponse> {
     }
     return {
       token: "mock-token",
-      user: { id: "u_001", name: "Demo User", email: "demo@example.com" },
+      user: { id: "u_001", name: "Demo User", email: "demo@example.com", role: "user" },
     };
   }
 

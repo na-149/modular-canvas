@@ -33,22 +33,53 @@ const timeFormat = new Intl.DateTimeFormat("ja-JP", {
 
 const now = () => timeFormat.format(new Date());
 
+/**
+ * 管理画面のリアルタイムログ用に、直近のログをメモリに持っておく。
+ * サーバーを再起動すると消える（残したい記録は DB に書く）。
+ */
+const HISTORY_SIZE = 500;
+const history = [];
+const listeners = new Set();
+let seq = 0;
+
+/** 直近のログ（古い順） */
+export const recentLogs = () => history.slice();
+
+/** 新しいログが出るたびに fn(entry) を呼ぶ。戻り値の関数で解除 */
+export function onLog(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 function write(level, message, detail) {
   if (level === "debug" && !showDebug) return;
   const { label, color, stream } = LEVELS[level];
-  const head = `${now()} [${label}]`;
-  const lines = [`${useColor ? color + head + RESET : head} ${message}`];
+  const time = now();
+  const head = `${time} [${label}]`;
 
   // 2 行目以降（日本語は文字幅が揃わないので、字下げ位置は固定）
-  const indent = "    ";
+  const details = [];
   if (detail instanceof Error) {
-    lines.push(`${indent}└ 詳細: ${describeError(detail)}`);
-    if (showDebug && detail.stack) lines.push(...detail.stack.split("\n").slice(1).map((l) => `${indent}  ${l.trim()}`));
+    details.push(`└ 詳細: ${describeError(detail)}`);
+    if (showDebug && detail.stack) details.push(...detail.stack.split("\n").slice(1).map((l) => `  ${l.trim()}`));
   } else if (detail !== undefined) {
-    lines.push(`${indent}└ 詳細: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+    details.push(`└ 詳細: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
   }
 
+  const indent = "    ";
+  const lines = [`${useColor ? color + head + RESET : head} ${message}`, ...details.map((l) => indent + l)];
   console[stream](lines.join("\n"));
+
+  const entry = { id: ++seq, time, level, label, message, detail: details.join("\n") || null };
+  history.push(entry);
+  if (history.length > HISTORY_SIZE) history.shift();
+  for (const fn of listeners) {
+    try {
+      fn(entry);
+    } catch {
+      /* 受け取り側の不具合でログ出力を止めない */
+    }
+  }
 }
 
 /** よくあるエラーは日本語の説明を添える */
@@ -92,6 +123,15 @@ const STATUS_TEXT = {
   503: "一時的に利用できません",
 };
 
+/** "?result=%E5%A4%B1%E6%95%97" を "?result=失敗" のように読める形にする（壊れた表記はそのまま） */
+function readableUrl(url) {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
 /**
  * Express 用: リクエストごとに 1 行出す。
  *   POST /api/auth/login → 401 認証に失敗しました（12ms）
@@ -103,7 +143,7 @@ export function requestLogger(req, res, next) {
     const ms = Number((process.hrtime.bigint() - start) / 1_000_000n);
     const status = res.statusCode;
     const text = STATUS_TEXT[status] ?? "";
-    const message = `${req.method} ${req.originalUrl} → ${status} ${text}（${ms}ms）`;
+    const message = `${req.method} ${readableUrl(req.originalUrl)} → ${status} ${text}（${ms}ms）`;
     if (status >= 500) log.error(message);
     else log.info(message);
   });

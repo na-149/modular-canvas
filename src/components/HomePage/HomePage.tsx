@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { LoginResponse } from "../../api/auth";
 import "./HomePage.css";
 
@@ -19,6 +20,11 @@ export default function HomePage({ user, onLogout }: HomePageProps) {
           <span className="home__avatar" aria-hidden="true">
             {user.name.slice(0, 1).toUpperCase()}
           </span>
+          {user.role === "admin" && (
+            <Link to="/admin" className="home__logout">
+              管理画面
+            </Link>
+          )}
           <span className="home__name">{user.name}</span>
           <button type="button" className="home__logout" onClick={onLogout}>
             ログアウト

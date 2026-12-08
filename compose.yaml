@@ -26,6 +26,7 @@ services:
       DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@${DB_HOST:-db}:${DB_PORT:-3306}/canvas
       LOG_DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@${DB_HOST:-db}:${DB_PORT:-3306}/canvas_logs
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-} # 管理アカウント admin のパスワード（空なら初期値 admin1234）
       DEBUG: ${DEBUG:-}       # 1 にするとスタックトレース等の詳細ログも出す
       NO_COLOR: ${NO_COLOR:-} # 1 にするとログを色分けしない
     extra_hosts:

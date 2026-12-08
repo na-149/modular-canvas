@@ -399,6 +399,12 @@
   border-top: 1px dashed var(--c-border);
 }
 
+.login__demo-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 /* 開発用であることが分かるよう、破線の控えめなボタンにする */
 .login__demo-fill {
   height: 36px;
