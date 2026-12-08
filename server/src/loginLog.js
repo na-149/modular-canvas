@@ -3,7 +3,7 @@ import { log } from "./logger.js";
 import { parseUserAgent } from "./userAgent.js";
 
 /** "::ffff:192.168.0.1" のような表記を "192.168.0.1" にそろえる */
-const normalizeIp = (ip) => (ip?.startsWith("::ffff:") ? ip.slice(7) : ip) ?? null;
+export const normalizeIp = (ip) => (ip?.startsWith("::ffff:") ? ip.slice(7) : ip) ?? null;
 
 /** 失敗理由の日本語（db/init/02_logs.sql のビュー「ログイン履歴」と同じ言い回し） */
 const REASON_TEXT = {

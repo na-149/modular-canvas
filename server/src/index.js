@@ -5,17 +5,19 @@ import { checkDatabases, DB_TIMEOUT_MS, logPool, pool } from "./db.js";
 import { log, requestLogger } from "./logger.js";
 import { recordLogin } from "./loginLog.js";
 import { adminRouter, syncAdminPassword } from "./admin.js";
+import { accessLogger } from "./accessLog.js";
+
+const PORT = Number(process.env.PORT ?? 3000);
+const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
 
 const app = express();
 app.use(requestLogger);
+app.use(accessLogger(JWT_SECRET)); // GET / POST などを DB のアクセス履歴に保存
 app.use(express.json());
 
 // Vite の開発サーバー経由のとき、元のクライアント IP を X-Forwarded-For から取る。
 // 信頼するのはプライベートアドレスのプロキシだけ（Docker ネットワーク内の frontend など）。
 app.set("trust proxy", process.env.TRUST_PROXY ?? "loopback, uniquelocal");
-
-const PORT = Number(process.env.PORT ?? 3000);
-const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
 
 // 疎通確認（アプリ DB とログ DB の両方に届くか）
 app.get("/api/health", async (_req, res) => {
@@ -60,6 +62,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     recordLogin(req, { success: true, identifier: id, user });
+    res.locals.userId = user.id; // アクセス履歴に「誰がログインしたか」を残す
     const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
     res.json({
       token,
