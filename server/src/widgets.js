@@ -1,0 +1,103 @@
+/**
+ * AI チャットで作るウィジェット。
+ * AI には create_widget という道具（Gemini の function calling）を渡し、呼ばれたら中身を確かめて画面へ送る。
+ *
+ * 決まった種類（clock / timer / memo / todo / counter）があればそれを使い、
+ * どれにも当てはまらないときだけ custom（AI が書いた HTML）にする。
+ * custom は画面側で、外と通信できない隔離された枠（sandbox の iframe）の中で動かす。
+ * 画面側の表示は src/components/AiChat/Widgets.tsx。
+ */
+
+export const WIDGET_KINDS = ["clock", "timer", "memo", "todo", "counter", "custom"];
+
+const MAX_TITLE = 40;
+const MAX_MEMO = 2000;
+const MAX_TODO_ITEMS = 30;
+const MAX_TODO_ITEM = 100;
+const MAX_HTML = 30000;
+
+export const WIDGET_TOOL = {
+  functionDeclarations: [
+    {
+      name: "create_widget",
+      description:
+        "Create a small interactive widget that appears inside this chat. " +
+        "Use one of the built-in kinds whenever it fits: clock, timer, memo, todo, counter. " +
+        "Use kind 'custom' with 'html' only when none of them fits what the user asked for.",
+      parametersJsonSchema: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: WIDGET_KINDS, description: "Which widget to create." },
+          title: { type: "string", description: "Short title shown on the widget, in the user's language." },
+          timeZone: { type: "string", description: "clock: IANA time zone such as 'Asia/Tokyo'. Omit for the user's local time." },
+          minutes: { type: "number", description: "timer: length in minutes (may be fractional, e.g. 0.5 for 30 seconds)." },
+          text: { type: "string", description: "memo: initial text." },
+          items: { type: "array", items: { type: "string" }, description: "todo: initial items." },
+          start: { type: "number", description: "counter: starting value (default 0)." },
+          step: { type: "number", description: "counter: amount added or removed per click (default 1)." },
+          html: {
+            type: "string",
+            description:
+              "custom only: a self-contained HTML fragment with inline <style> and <script>. " +
+              "It runs in a sandboxed frame about 360px wide with no network access: do not load external scripts, fonts, images or data. " +
+              "Use the CSS system colors Canvas and CanvasText (or light-dark()) so it works in light and dark mode.",
+          },
+        },
+        required: ["kind", "title"],
+      },
+    },
+  ],
+};
+
+export const WIDGET_PROMPT = `When the user asks you to create, make or show a widget, tool, gadget or small app (for example a timer, a clock, a memo, a to-do list, a counter, a calculator), call the create_widget function.
+Prefer the built-in kinds. Use kind "custom" only when none of them fits.
+Together with the function call, write one short sentence about the widget. Do not paste the widget's code into your text.`;
+
+const isFiniteNumber = (v) => typeof v === "number" && Number.isFinite(v);
+const clip = (s, n) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+
+function validTimeZone(tz) {
+  if (typeof tz !== "string" || !tz) return undefined;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return tz;
+  } catch {
+    return undefined;
+  }
+}
+
+/** AI が渡してきた値を確かめて、画面に送る形にする。使えなければ null */
+export function normalizeWidget(args) {
+  const kind = args?.kind;
+  if (!WIDGET_KINDS.includes(kind)) return null;
+  const title = clip(args.title, MAX_TITLE) || kind;
+
+  switch (kind) {
+    case "clock":
+      return { kind, title, timeZone: validTimeZone(args.timeZone) };
+    case "timer": {
+      const minutes = isFiniteNumber(args.minutes) && args.minutes > 0 ? Math.min(args.minutes, 24 * 60) : 5;
+      return { kind, title, seconds: Math.max(1, Math.round(minutes * 60)) };
+    }
+    case "memo":
+      return { kind, title, text: typeof args.text === "string" ? args.text.slice(0, MAX_MEMO) : "" };
+    case "todo": {
+      const items = Array.isArray(args.items) ? args.items : [];
+      return { kind, title, items: items.map((i) => clip(i, MAX_TODO_ITEM)).filter(Boolean).slice(0, MAX_TODO_ITEMS) };
+    }
+    case "counter":
+      return {
+        kind,
+        title,
+        start: isFiniteNumber(args.start) ? args.start : 0,
+        step: isFiniteNumber(args.step) && args.step !== 0 ? Math.abs(args.step) : 1,
+      };
+    case "custom": {
+      const html = typeof args.html === "string" ? args.html.trim() : "";
+      if (!html || html.length > MAX_HTML) return null;
+      return { kind, title, html };
+    }
+    default:
+      return null;
+  }
+}

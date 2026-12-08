@@ -1,26 +1,37 @@
-/* 上部バーの AI チャット。バーには入力欄だけ、会話はその真下のパネルに出す */
-.ai-chat {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  max-width: 520px;
-}
+/* ===== 上部バーの AI チャット：バーにはボタンだけ、押すと右側にパネルが開く ===== */
 
-.ai-chat__bar {
-  display: flex;
+.ai-chat-toggle {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 4px 0 12px;
-  background: var(--c-surface-muted);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
 }
 
-.ai-chat__bar:focus-within {
-  background: var(--c-surface);
-  border-color: var(--c-focus);
-  box-shadow: 0 0 0 3px var(--c-brand-soft);
+.ai-chat-toggle:hover {
+  background: var(--c-surface-muted);
+}
+
+.ai-chat-toggle--open {
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+  border-color: transparent;
+}
+
+.ai-chat-toggle:focus-visible,
+.ai-chat__head-btn:focus-visible,
+.ai-chat__send:focus-visible,
+.ai-chat__example:focus-visible,
+.widget__btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
 }
 
 .ai-chat__icon {
@@ -28,62 +39,16 @@
   color: var(--c-brand);
 }
 
-.ai-chat__input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  font: inherit;
-  font-size: 13px;
-  color: var(--c-text);
-  background: transparent;
-  border: 0;
-  outline: none;
-}
-
-.ai-chat__input::placeholder {
-  color: var(--c-text-muted);
-}
-
-.ai-chat__send {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--c-primary-text);
-  background: var(--c-primary);
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.ai-chat__send:hover:not(:disabled) {
-  background: var(--c-primary-hover);
-}
-
-.ai-chat__send:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.ai-chat__send:focus-visible,
-.ai-chat__head-btn:focus-visible {
-  outline: 2px solid var(--c-focus);
-  outline-offset: 2px;
-}
-
-/* 会話のパネル（入力欄の真下に重ねる） */
-.ai-chat__panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  right: 0;
+/* パネル（キャンバスの上、右側に重ねる） */
+.ai-chat {
+  position: fixed;
+  top: 64px; /* 上部バー 56px + すきま */
+  right: 12px;
+  bottom: 12px;
   z-index: 40;
   display: flex;
   flex-direction: column;
-  max-height: min(560px, calc(100dvh - 96px));
+  width: min(420px, calc(100vw - 24px));
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
@@ -101,6 +66,9 @@
 
 .ai-chat__title {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -133,10 +101,62 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* 何も話していないときの案内 */
+.ai-chat__empty {
+  margin: auto 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.ai-chat__empty p {
+  margin: 0 0 12px;
+}
+
+.ai-chat__empty ul {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-chat__example {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text);
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ai-chat__example:hover {
+  border-color: var(--c-border-strong);
+}
+
+/* 1 回分の発言（文 + ウィジェット） */
+.ai-chat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-chat__turn--user {
+  align-items: flex-end;
+}
+
+.ai-chat__turn--assistant {
+  align-items: stretch;
 }
 
 .ai-chat__msg {
@@ -150,7 +170,6 @@
 }
 
 .ai-chat__msg--user {
-  align-self: flex-end;
   color: var(--c-primary-text);
   background: var(--c-primary);
   border-bottom-right-radius: 4px;
@@ -212,10 +231,309 @@
   border-radius: var(--radius-md);
 }
 
+/* 入力欄 */
+.ai-chat__form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 6px 6px 6px 14px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 20px;
+}
+
+.ai-chat__form:focus-within {
+  background: var(--c-surface);
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 3px var(--c-brand-soft);
+}
+
+.ai-chat__input {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  padding: 5px 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  field-sizing: content; /* 対応ブラウザでは文の量に合わせて高くなる */
+}
+
+.ai-chat__input::placeholder {
+  color: var(--c-text-muted);
+}
+
+.ai-chat__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ai-chat__send:hover:not(:disabled) {
+  background: var(--c-primary-hover);
+}
+
+.ai-chat__send:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .ai-chat__note {
   margin: 0;
-  padding: 8px 16px 10px;
+  padding: 6px 16px 10px;
   font-size: 11px;
+  text-align: center;
   color: var(--c-text-muted);
-  border-top: 1px solid var(--c-border);
+}
+
+/* ===== チャットの中のウィジェット ===== */
+
+.widget {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.widget__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--c-surface-muted);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.widget__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget__kind {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+  border-radius: 999px;
+}
+
+.widget__body {
+  padding: 12px;
+}
+
+.widget__body:has(.widget-custom) {
+  padding: 0;
+}
+
+.widget__actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.widget__btn {
+  height: 30px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.widget__btn:hover:not(:disabled) {
+  background: var(--c-surface-muted);
+}
+
+.widget__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.widget__btn--primary {
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+}
+
+.widget__btn--primary:hover:not(:disabled) {
+  background: var(--c-primary-hover);
+}
+
+.widget__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.widget__input:focus-visible,
+.widget-memo:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -1px;
+}
+
+/* 時計 */
+.widget-clock {
+  text-align: center;
+}
+
+.widget-clock__time {
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.widget-clock__date {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+
+/* タイマー */
+.widget-timer__time {
+  margin-bottom: 10px;
+  font-size: 36px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.widget-timer--done .widget-timer__time {
+  font-size: 24px;
+  line-height: 54px;
+  color: var(--c-brand);
+}
+
+/* メモ */
+.widget-memo {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+/* ToDo */
+.widget-todo__list {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.widget-todo__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.widget-todo__item input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--c-brand);
+}
+
+.widget-todo__item label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.widget-todo__item--done label {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+}
+
+.widget-todo__remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.widget-todo__remove:hover {
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+}
+
+.widget-todo__add {
+  display: flex;
+  gap: 8px;
+}
+
+/* カウンター */
+.widget-counter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.widget-counter__btn {
+  width: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+
+.widget-counter__value {
+  min-width: 64px;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* AI が自由に作ったもの */
+.widget-custom {
+  display: block;
+  width: 100%;
+  border: 0;
 }

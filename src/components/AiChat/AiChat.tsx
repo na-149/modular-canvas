@@ -1,13 +1,22 @@
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import { ChatError, ChatMessage, streamChat } from "../../api/chat";
+import { ChatError, ChatMessage, streamChat, Widget } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import WidgetCard, { describeWidget } from "./Widgets";
 import "./AiChat.css";
 
 interface AiChatProps {
   token: string;
   /** ログインが切れていたとき（ログイン画面へ戻す） */
   onLoginRequired: () => void;
+}
+
+/** 画面に出す会話の 1 件。AI の返事にはウィジェットが付くことがある */
+interface Message {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  widgets: Widget[];
 }
 
 const ERROR_KEYS: Record<string, MessageKey> = {
@@ -23,78 +32,91 @@ const ERROR_KEYS: Record<string, MessageKey> = {
 /** 入力欄の最大文字数（server/src/chat.js の MAX_MESSAGE_CHARS と同じ） */
 const MAX_CHARS = 4000;
 
+/** 空のときに出す、頼み方の例 */
+const EXAMPLES: MessageKey[] = ["chat.example1", "chat.example2", "chat.example3"];
+
+/** サーバーに送る形にする（ウィジェットは短い説明に置き換える） */
+const toApi = (messages: Message[]): ChatMessage[] =>
+  messages.map((m) => ({
+    role: m.role,
+    content: [m.content.trim(), ...m.widgets.map(describeWidget)].filter(Boolean).join("\n"),
+  }));
+
 /**
- * 上部バーの中の AI チャット。
- * バーには入力欄だけを置き、会話はその真下に開くパネルに出す（キャンバスには何も残さない）。
- * Esc・「×」・パネルの外を押すと閉じる。会話はこのタブを開いているあいだだけ残る。
+ * 上部バーの AI チャット。バーにはボタンだけを置き、押すと右側にチャットのパネルが開く。
+ * 「〇〇を作って」と頼むと、AI が作ったウィジェットがチャットの中に届き、そのまま使える。
+ * Esc・「×」・もう一度ボタンを押すと閉じる。会話はこのタブを開いているあいだだけ残る。
  */
 export default function AiChat({ token, onLoginRequired }: AiChatProps) {
   const { t, language } = usePreferences();
   const uid = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const nextId = useRef(0);
 
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
 
-  // 外を押したら閉じる
+  // 開いたら入力欄へ
   useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    if (open) inputRef.current?.focus();
   }, [open]);
 
-  // 新しい文が届いたら一番下まで送る
+  // 新しい文やウィジェットが届いたら一番下まで送る
+  const lastMessage = messages[messages.length - 1];
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, error, open]);
+  }, [messages.length, lastMessage?.content, lastMessage?.widgets.length, error, open]);
 
   // 画面を離れるときは問い合わせを止める
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const close = () => {
     setOpen(false);
-    inputRef.current?.focus();
+    buttonRef.current?.focus();
   };
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    const text = draft.trim();
+  const send = async (text: string) => {
+    text = text.trim();
     if (!text || streaming) return;
 
-    const history: ChatMessage[] = [...messages, { role: "user", content: text }];
-    setMessages([...history, { role: "assistant", content: "" }]);
+    const userMessage: Message = { id: nextId.current++, role: "user", content: text, widgets: [] };
+    const replyId = nextId.current++;
+    const history = [...messages, userMessage];
+    setMessages([...history, { id: replyId, role: "assistant", content: "", widgets: [] }]);
     setDraft("");
     setError(null);
-    setOpen(true);
     setStreaming(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
     let received = false;
-    const append = (chunk: string) => {
+    const updateReply = (change: (m: Message) => Message) => {
       received = true;
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        return [...prev.slice(0, -1), { ...last, content: last.content + chunk }];
-      });
+      setMessages((prev) => prev.map((m) => (m.id === replyId ? change(m) : m)));
     };
 
     try {
-      await streamChat(token, history, language, append, controller.signal);
+      await streamChat(
+        token,
+        toApi(history),
+        language,
+        {
+          onText: (chunk) => updateReply((m) => ({ ...m, content: m.content + chunk })),
+          onWidget: (widget) => updateReply((m) => ({ ...m, widgets: [...m.widgets, widget] })),
+        },
+        controller.signal,
+      );
     } catch (err) {
       if (err instanceof ChatError && err.status === 401) return onLoginRequired();
       // 途中まで届いた返事は残す。何も届かなかったら送った文ごと取り消す
-      if (!received) setMessages((prev) => prev.slice(0, -2));
+      if (!received) setMessages((prev) => prev.filter((m) => m.id !== replyId && m.id !== userMessage.id));
       if (!controller.signal.aborted) {
         if (!received) setDraft(text); // 入力欄に戻して、すぐやり直せるようにする
         setError(err instanceof ChatError ? (ERROR_KEYS[err.code] ?? "chat.errorFailed") : "chat.errorFailed");
@@ -102,10 +124,14 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setStreaming(false);
+      inputRef.current?.focus();
     }
   };
 
-  const stop = () => abortRef.current?.abort();
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    send(draft);
+  };
 
   const reset = () => {
     abortRef.current?.abort();
@@ -115,78 +141,87 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
   };
 
   const panelId = `${uid}-panel`;
-  const hasContent = messages.length > 0 || error !== null;
 
   return (
-    <div
-      ref={rootRef}
-      className="ai-chat"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          e.stopPropagation();
-          close();
-        }
-      }}
-    >
-      <form className="ai-chat__bar" onSubmit={send} role="search" aria-label={t("chat.label")}>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`ai-chat-toggle${open ? " ai-chat-toggle--open" : ""}`}
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-expanded={open}
+        aria-controls={panelId}
+      >
         <SparkIcon />
-        <input
-          ref={inputRef}
-          className="ai-chat__input"
-          value={draft}
-          maxLength={MAX_CHARS}
-          onChange={(e) => setDraft(e.target.value)}
-          onFocus={() => hasContent && setOpen(true)}
-          onClick={() => hasContent && setOpen(true)}
-          placeholder={t("chat.placeholder")}
-          aria-label={t("chat.placeholder")}
-          aria-expanded={open && hasContent}
-          aria-controls={panelId}
-          autoComplete="off"
-          enterKeyHint="send"
-        />
-        {streaming ? (
-          <button type="button" className="ai-chat__send" onClick={stop} aria-label={t("chat.stop")} title={t("chat.stop")}>
-            <StopIcon />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="ai-chat__send"
-            disabled={!draft.trim()}
-            aria-label={t("chat.send")}
-            title={t("chat.send")}
-          >
-            <SendIcon />
-          </button>
-        )}
-      </form>
+        {t("chat.label")}
+      </button>
 
-      {open && hasContent && (
-        <section id={panelId} className="ai-chat__panel" aria-label={t("chat.label")}>
+      {open && (
+        <section
+          id={panelId}
+          className="ai-chat"
+          aria-label={t("chat.label")}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              close();
+            }
+          }}
+        >
           <header className="ai-chat__head">
-            <span className="ai-chat__title">{t("chat.label")}</span>
-            <button type="button" className="ai-chat__head-btn" onClick={reset}>
-              {t("chat.newChat")}
-            </button>
+            <span className="ai-chat__title">
+              <SparkIcon />
+              {t("chat.label")}
+            </span>
+            {messages.length > 0 && (
+              <button type="button" className="ai-chat__head-btn" onClick={reset}>
+                {t("chat.newChat")}
+              </button>
+            )}
             <button type="button" className="ai-chat__head-btn ai-chat__close" onClick={close} aria-label={t("common.close")}>
               ×
             </button>
           </header>
 
           <div ref={listRef} className="ai-chat__list" role="log" aria-busy={streaming}>
-            {messages.map((m, i) => (
-              <div key={i} className={`ai-chat__msg ai-chat__msg--${m.role}`}>
-                {m.content ||
-                  (streaming && i === messages.length - 1 ? (
-                    <span className="ai-chat__typing" aria-label={t("chat.thinking")}>
-                      <span />
-                      <span />
-                      <span />
-                    </span>
-                  ) : null)}
+            {messages.length === 0 && !error && (
+              <div className="ai-chat__empty">
+                <p>{t("chat.emptyTitle")}</p>
+                <ul>
+                  {EXAMPLES.map((key) => (
+                    <li key={key}>
+                      <button type="button" className="ai-chat__example" onClick={() => send(t(key))}>
+                        {t(key)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            ))}
+            )}
+
+            {messages.map((m, i) => {
+              const waiting = streaming && i === messages.length - 1 && !m.content && m.widgets.length === 0;
+              return (
+                <div key={m.id} className={`ai-chat__turn ai-chat__turn--${m.role}`}>
+                  {(m.content || waiting) && (
+                    <div className={`ai-chat__msg ai-chat__msg--${m.role}`}>
+                      {m.content ||
+                        (waiting && (
+                          <span className="ai-chat__typing" aria-label={t("chat.thinking")}>
+                            <span />
+                            <span />
+                            <span />
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                  {m.widgets.map((w, j) => (
+                    <WidgetCard key={j} widget={w} />
+                  ))}
+                </div>
+              );
+            })}
+
             {error && (
               <p className="ai-chat__error" role="alert">
                 {t(error)}
@@ -194,10 +229,45 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
             )}
           </div>
 
+          <form className="ai-chat__form" onSubmit={onSubmit}>
+            <textarea
+              ref={inputRef}
+              className="ai-chat__input"
+              value={draft}
+              rows={1}
+              maxLength={MAX_CHARS}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter で送る。Shift+Enter は改行、日本語の変換を確定する Enter はそのまま
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send(draft);
+                }
+              }}
+              placeholder={t("chat.placeholder")}
+              aria-label={t("chat.placeholder")}
+              enterKeyHint="send"
+            />
+            {streaming ? (
+              <button
+                type="button"
+                className="ai-chat__send"
+                onClick={() => abortRef.current?.abort()}
+                aria-label={t("chat.stop")}
+                title={t("chat.stop")}
+              >
+                <StopIcon />
+              </button>
+            ) : (
+              <button type="submit" className="ai-chat__send" disabled={!draft.trim()} aria-label={t("chat.send")} title={t("chat.send")}>
+                <SendIcon />
+              </button>
+            )}
+          </form>
           <p className="ai-chat__note">{t("chat.note")}</p>
         </section>
       )}
-    </div>
+    </>
   );
 }
 

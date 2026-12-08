@@ -5,6 +5,7 @@
  *
  * 返事は 1 行 1 つの JSON（NDJSON）で順に送る:
  *   { "type": "text", "text": "..." }   返事の続き
+ *   { "type": "widget", "widget": {...} } AI が作ったウィジェット（中身は widgets.js）
  *   { "type": "done" }                  おわり
  *   { "type": "error", "code": "..." }  途中で失敗した（code は画面が自分の言語で説明を出すための目印）
  * 始まる前の失敗は、ふつうの JSON エラー { code, message } で返す。
@@ -16,6 +17,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { log } from "./logger.js";
+import { normalizeWidget, WIDGET_PROMPT, WIDGET_TOOL } from "./widgets.js";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
@@ -29,12 +31,16 @@ const MODELS = [MODEL, ...FALLBACK_MODELS.filter((m) => m !== MODEL)];
 const shouldTryNextModel = (err) => err instanceof ApiError && (err.status === 503 || err.status === 429);
 /** 一度に送れる会話の長さ（費用と悪用の対策） */
 const MAX_MESSAGES = 40;
+/** 利用者が書く文の長さ。AI の返事は長くなることがあるので、会話に戻すときの上限を別にする */
 const MAX_MESSAGE_CHARS = 4000;
+const MAX_REPLY_CHARS = 20000;
 /** 1 人が 1 分間に送れる回数 */
 const MAX_REQUESTS_PER_MINUTE = 10;
+/** 1 回の返事で作れるウィジェットの数 */
+const MAX_WIDGETS_PER_REPLY = 3;
 
 const SYSTEM_PROMPT = `You are the assistant built into "Modular Canvas", a web app.
-The user is talking to you through a small chat box in the app's top bar, so keep answers short and easy to read in a narrow panel.
+The user is talking to you through a chat panel opened from the app's top bar, so keep answers short and easy to read in a narrow panel.
 Write plain text. Short lists are fine, but avoid headings, tables and long code blocks unless the user asks for them.
 If you don't know something about this app, say so instead of guessing.`;
 
@@ -68,7 +74,7 @@ function readMessages(body) {
   for (const [i, m] of messages.entries()) {
     const role = i % 2 === 0 ? "user" : "assistant"; // user から始まり、交互に並ぶ
     if (m?.role !== role || typeof m.content !== "string") return null;
-    if (!m.content.trim() || m.content.length > MAX_MESSAGE_CHARS) return null;
+    if (!m.content.trim() || m.content.length > (role === "user" ? MAX_MESSAGE_CHARS : MAX_REPLY_CHARS)) return null;
   }
   if (messages.at(-1).role !== "user") return null;
   // Gemini では AI 側の発言は "model"
@@ -148,7 +154,8 @@ export function chatRouter(jwtSecret) {
             model,
             contents,
             config: {
-              systemInstruction: `${SYSTEM_PROMPT}\n${LANGUAGE_NOTE[language]}`,
+              systemInstruction: `${SYSTEM_PROMPT}\n${WIDGET_PROMPT}\n${LANGUAGE_NOTE[language]}`,
+              tools: [WIDGET_TOOL],
               abortSignal: controller.signal,
             },
           });
@@ -162,23 +169,40 @@ export function chatRouter(jwtSecret) {
       let finishReason;
       let blocked = false;
       let usage;
+      let produced = false; // 文かウィジェットを 1 つでも送ったか
+      const widgets = [];
       for await (const chunk of stream) {
         if (chunk.promptFeedback?.blockReason) blocked = true;
         finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
         usage = chunk.usageMetadata ?? usage;
-        const text = chunk.text;
-        if (text) {
-          start();
-          send({ type: "text", text });
+        for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+          if (typeof part.text === "string" && part.text && !part.thought) {
+            start();
+            send({ type: "text", text: part.text });
+            produced = true;
+          }
+          if (part.functionCall?.name === "create_widget" && widgets.length < MAX_WIDGETS_PER_REPLY) {
+            const widget = normalizeWidget(part.functionCall.args);
+            if (!widget) {
+              log.warn(`AI チャット: 使えないウィジェットが届いたので捨てました: ${req.username}`);
+              continue;
+            }
+            start();
+            send({ type: "widget", widget });
+            widgets.push(widget.kind);
+            produced = true;
+          }
         }
       }
 
       start();
       if (blocked || BLOCKED_REASONS.has(finishReason)) send({ type: "error", code: "ai_refused" });
       else if (finishReason === "MAX_TOKENS") send({ type: "error", code: "ai_too_long" });
+      else if (!produced) send({ type: "error", code: "ai_failed" });
       else send({ type: "done" });
       log.info(
-        `AI チャット: ${req.username}（${model}、入力 ${usage?.promptTokenCount ?? "?"} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン）`,
+        `AI チャット: ${req.username}（${model}、入力 ${usage?.promptTokenCount ?? "?"} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン` +
+          `${widgets.length ? `、ウィジェット ${widgets.join("・")}` : ""}）`,
       );
     } catch (err) {
       if (controller.signal.aborted || res.destroyed) return; // 利用者が止めた

@@ -1,13 +1,28 @@
 /**
  * 上部バーの AI チャット API（server/src/chat.js）。
- * 返事は 1 行 1 つの JSON で少しずつ届くので、届いた分から onText に渡す。
+ * 返事は 1 行 1 つの JSON で少しずつ届くので、届いた分から onText / onWidget に渡す。
  * エラーは ChatError の code で表し、画面が今の言語で文言を出す。
  */
 import type { Language } from "../i18n/messages";
 
+/** サーバーに送る会話の 1 件 */
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+}
+
+/** AI が作ったウィジェット（server/src/widgets.js の normalizeWidget と同じ形） */
+export type Widget =
+  | { kind: "clock"; title: string; timeZone?: string }
+  | { kind: "timer"; title: string; seconds: number }
+  | { kind: "memo"; title: string; text: string }
+  | { kind: "todo"; title: string; items: string[] }
+  | { kind: "counter"; title: string; start: number; step: number }
+  | { kind: "custom"; title: string; html: string };
+
+export interface StreamHandlers {
+  onText: (text: string) => void;
+  onWidget: (widget: Widget) => void;
 }
 
 /**
@@ -24,13 +39,17 @@ export class ChatError extends Error {
   }
 }
 
-type StreamEvent = { type: "text"; text: string } | { type: "done" } | { type: "error"; code: string };
+type StreamEvent =
+  | { type: "text"; text: string }
+  | { type: "widget"; widget: Widget }
+  | { type: "done" }
+  | { type: "error"; code: string };
 
 export async function streamChat(
   token: string,
   messages: ChatMessage[],
   language: Language,
-  onText: (text: string) => void,
+  handlers: StreamHandlers,
   signal: AbortSignal,
 ): Promise<void> {
   let res: Response;
@@ -56,7 +75,8 @@ export async function streamChat(
   const handle = (line: string) => {
     if (!line.trim()) return;
     const event = JSON.parse(line) as StreamEvent;
-    if (event.type === "text") onText(event.text);
+    if (event.type === "text") handlers.onText(event.text);
+    else if (event.type === "widget") handlers.onWidget(event.widget);
     else if (event.type === "error") throw new ChatError(event.code, res.status);
     else finished = true;
   };

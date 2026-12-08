@@ -137,7 +137,11 @@ const ja = {
 
   // 上部バーの AI チャット
   "chat.label": "AI チャット",
-  "chat.placeholder": "AI に質問する…",
+  "chat.placeholder": "質問や「〇〇を作って」と入力…",
+  "chat.emptyTitle": "質問に答えたり、ウィジェットを作ったりできます。",
+  "chat.example1": "25分のタイマーを作って",
+  "chat.example2": "今日やることのToDoリストを作って",
+  "chat.example3": "簡単な電卓を作って",
   "chat.send": "送信",
   "chat.stop": "止める",
   "chat.newChat": "新しい会話",
@@ -149,6 +153,23 @@ const ja = {
   "chat.errorRefused": "この内容にはお答えできませんでした。聞き方を変えてみてください。",
   "chat.errorTooLong": "会話が長くなりすぎました。「新しい会話」から始め直してください。",
   "chat.errorFailed": "AI から返事をもらえませんでした。時間をおいて再度お試しください。",
+
+  // AI チャットの中のウィジェット
+  "widget.kindClock": "時計",
+  "widget.kindTimer": "タイマー",
+  "widget.kindMemo": "メモ",
+  "widget.kindTodo": "ToDo",
+  "widget.kindCounter": "カウンター",
+  "widget.kindCustom": "AI が作成",
+  "widget.start": "開始",
+  "widget.pause": "一時停止",
+  "widget.reset": "リセット",
+  "widget.timeUp": "時間になりました",
+  "widget.add": "追加",
+  "widget.addPlaceholder": "やることを追加",
+  "widget.remove": "「{item}」を消す",
+  "widget.increase": "増やす",
+  "widget.decrease": "減らす",
 };
 
 export type MessageKey = keyof typeof ja;
@@ -279,7 +300,11 @@ const en: Record<MessageKey, string> = {
   "account.changedPassword": "password",
 
   "chat.label": "AI chat",
-  "chat.placeholder": "Ask AI…",
+  "chat.placeholder": "Ask a question or say \"make a…\"",
+  "chat.emptyTitle": "Ask questions or have the AI build widgets for you.",
+  "chat.example1": "Make a 25-minute timer",
+  "chat.example2": "Make a to-do list for today",
+  "chat.example3": "Make a simple calculator",
   "chat.send": "Send",
   "chat.stop": "Stop",
   "chat.newChat": "New chat",
@@ -291,6 +316,22 @@ const en: Record<MessageKey, string> = {
   "chat.errorRefused": "The AI couldn't answer this. Try asking in a different way.",
   "chat.errorTooLong": "This conversation is too long. Start over with \"New chat\".",
   "chat.errorFailed": "Couldn't get a reply from the AI. Please try again later.",
+
+  "widget.kindClock": "Clock",
+  "widget.kindTimer": "Timer",
+  "widget.kindMemo": "Memo",
+  "widget.kindTodo": "To-do",
+  "widget.kindCounter": "Counter",
+  "widget.kindCustom": "Made by AI",
+  "widget.start": "Start",
+  "widget.pause": "Pause",
+  "widget.reset": "Reset",
+  "widget.timeUp": "Time's up",
+  "widget.add": "Add",
+  "widget.addPlaceholder": "Add a task",
+  "widget.remove": "Remove \"{item}\"",
+  "widget.increase": "Increase",
+  "widget.decrease": "Decrease",
 };
 
 export type Language = "ja" | "en";
