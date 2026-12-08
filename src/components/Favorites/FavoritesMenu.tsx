@@ -4,6 +4,7 @@ import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { StarIcon, useFavorites } from "./favorites";
+import { KIND_LABEL } from "../AiChat/Widgets";
 import "./FavoritesMenu.css";
 
 interface FavoritesMenuProps {
@@ -12,15 +13,6 @@ interface FavoritesMenuProps {
   /** キャンバスに置く。失敗したら理由の文言のキーを返す */
   onPlaceWidget: (widget: Widget, state: WidgetState) => Promise<MessageKey | null>;
 }
-
-const KIND_LABEL: Record<Widget["kind"], MessageKey> = {
-  clock: "widget.kindClock",
-  timer: "widget.kindTimer",
-  memo: "widget.kindMemo",
-  todo: "widget.kindTodo",
-  counter: "widget.kindCounter",
-  custom: "widget.kindCustom",
-};
 
 /**
  * 上部バーの「お気に入り」。押すと右側に一覧が開き、そこからキャンバスに置いたり、登録を外したりできる。

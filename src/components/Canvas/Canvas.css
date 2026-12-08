@@ -11,6 +11,11 @@
   width: 300px;
 }
 
+/* ログやログイン履歴のように横に長いものは広めに出す */
+.canvas__item--wide {
+  width: 420px;
+}
+
 .canvas__item .widget {
   box-shadow: var(--shadow-md);
 }

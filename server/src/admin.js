@@ -19,6 +19,16 @@ import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { log, onLog, recentLogs } from "./logger.js";
 import { fetchLoginHistory, onLoginRecorded } from "./loginLog.js";
 
+/** そのユーザーが今も管理者か（DB で確かめる。読めなければ管理者ではないとみなす） */
+export async function userIsAdmin(userId) {
+  try {
+    const [rows] = await pool.query({ sql: "SELECT role FROM users WHERE id = ?", timeout: DB_TIMEOUT_MS }, [Number(userId)]);
+    return rows[0]?.role === "admin";
+  } catch {
+    return false;
+  }
+}
+
 /** 管理者だけを通す。通したら req.admin に { id, name } を入れる */
 export function requireAdmin(jwtSecret) {
   return async (req, res, next) => {

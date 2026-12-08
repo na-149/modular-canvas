@@ -17,7 +17,11 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { log } from "./logger.js";
-import { normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+import { isAdminKind, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+import { userIsAdmin } from "./admin.js";
+
+/** サイト管理ウィジェットなら、今も管理者かを DB で確かめる（それ以外は確かめずに通す） */
+const allowedKind = async (req) => !isAdminKind(req.body?.widget?.kind) || (await userIsAdmin(req.userId));
 
 /** 1 人が置けるウィジェットの数 */
 const MAX_WIDGETS = 50;
@@ -89,7 +93,8 @@ export function canvasRouter(jwtSecret) {
   });
 
   router.post("/widgets", async (req, res, next) => {
-    const widget = normalizeClientWidget(req.body?.widget);
+    if (!(await allowedKind(req))) return res.status(403).json({ code: "admin_only", message: "管理者だけが置けるウィジェットです" });
+    const widget = normalizeClientWidget(req.body?.widget, { admin: true });
     if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
     const state = req.body.state === undefined ? null : normalizeWidgetState(widget.kind, req.body.state);
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
@@ -186,7 +191,8 @@ export function canvasRouter(jwtSecret) {
   });
 
   router.post("/favorites", async (req, res, next) => {
-    const widget = normalizeClientWidget(req.body?.widget);
+    if (!(await allowedKind(req))) return res.status(403).json({ code: "admin_only", message: "管理者だけが登録できるウィジェットです" });
+    const widget = normalizeClientWidget(req.body?.widget, { admin: true });
     if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
     const state = req.body.state == null ? null : normalizeWidgetState(widget.kind, req.body.state);
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
