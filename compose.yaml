@@ -25,11 +25,14 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/${POSTGRES_DB:-canvas}
       LOG_DATABASE_URL: postgres://${POSTGRES_USER:-canvas}:${POSTGRES_PASSWORD:-canvas}@db:5432/canvas_logs
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      DEBUG: ${DEBUG:-}       # 1 にするとスタックトレース等の詳細ログも出す
+      NO_COLOR: ${NO_COLOR:-} # 1 にするとログを色分けしない
     volumes:
       - ./server:/app
       - /app/node_modules
       - ./scripts/dev-start.sh:/usr/local/bin/dev-start.sh:ro
-    command: ["sh", "/usr/local/bin/dev-start.sh", "npm", "run", "dev"]
+    # --silent: npm の英語の見出し（> modular-canvas-server@0.0.0 dev …）を出さない
+    command: ["sh", "/usr/local/bin/dev-start.sh", "npm", "run", "--silent", "dev"]
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -27,6 +27,26 @@ docker compose up -d --build
 | ログを見る | `docker compose logs -f backend` |
 | DB を初期状態に戻す | `docker compose down -v` → `docker compose up -d` |
 
+## サーバーのログ
+
+`docker compose logs -f backend`（または Docker Desktop の backend → Logs）で、日本語のログが見られます。
+
+```
+2026/12/08 09:24:21 [情報] サーバーを起動しました（ポート 3000）
+2026/12/08 09:24:21 [情報] データベース（アプリ用: canvas）に接続しました
+2026/12/08 09:24:26 [情報] ログイン成功: demo（Demo User） 172.18.0.1 Chrome 131 / Windows
+2026/12/08 09:24:26 [注意] ログイン失敗: demo（Demo User） パスワードが違います 172.18.0.1 Chrome 131 / Windows
+2026/12/08 09:24:26 [情報] POST /api/auth/login → 401 認証に失敗しました（6ms）
+2026/12/08 09:24:37 [エラー] ログイン処理中にエラーが発生しました
+    └ 詳細: 接続先のホスト名が見つかりません（ENOTFOUND: getaddrinfo ENOTFOUND db）
+```
+
+- 時刻は日本時間です。レベルは **情報**（水色）・**注意**（黄）・**エラー**（赤）の3つです
+- `[注意]` と `[エラー]` だけ見たいとき: `docker compose logs backend | grep -E "注意|エラー"`
+- `.env` に `DEBUG=1` を書くと、エラーの詳しい発生場所（スタックトレース）も出ます
+- `.env` に `NO_COLOR=1` を書くと、色を付けずに出力します
+- ログインの記録は DB にも残ります（見方は [db/README.md](db/README.md)）
+
 ## 最新の状態への自動追従
 
 コードを書き換えると、Docker 側にはすぐ反映されます（ホットリロード）。
