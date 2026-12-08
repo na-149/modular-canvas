@@ -12,6 +12,11 @@
     <script>
       try {
         var t = localStorage.getItem("mc.theme");
+        // ログイン前の画面（ログイン・アカウント作成）はライトで固定（useFixedTheme と合わせる）。
+        // 未ログインならどのページもログイン画面に移るので、ログイン状態がなければライトにする
+        var loggedIn = localStorage.getItem("mc.session") || sessionStorage.getItem("mc.session");
+        var path = location.pathname;
+        if (!loggedIn || path === "/login" || path === "/signup") t = "light";
         if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
         var l = localStorage.getItem("mc.lang");
         if (l === "ja" || l === "en") document.documentElement.lang = l;

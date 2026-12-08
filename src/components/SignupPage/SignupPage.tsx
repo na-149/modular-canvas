@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AuthError, LoginResponse, signup, SignupField } from "../../api/auth";
 import { emailError, nameError, serverFieldErrorKey, usernameError } from "../../auth/accountValidation";
 import { PASSWORD_MAX_LENGTH, passwordProblem } from "../../auth/passwordPolicy";
-import { Translate, usePreferences } from "../../preferences/PreferencesProvider";
+import { Translate, useFixedTheme, usePreferences } from "../../preferences/PreferencesProvider";
 import { EyeIcon, EyeOffIcon, Showcase } from "../LoginPage/LoginPage";
 import PasswordStrengthMeter from "../PasswordStrengthMeter/PasswordStrengthMeter";
 import "../LoginPage/LoginPage.css";
@@ -39,6 +39,7 @@ const FIELD_ORDER: Field[] = ["username", "name", "email", "password", "confirm"
 
 export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: SignupPageProps) {
   const { t, language, theme } = usePreferences();
+  useFixedTheme("light"); // ログイン前の画面は設定に関係なくライト（作るアカウントには選んである設定を保存する）
   const uid = useId();
   const refs = {
     username: useRef<HTMLInputElement>(null),

@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Language, MESSAGES, MessageKey } from "../i18n/messages";
 import { applyTheme, isThemePreference, loadThemePreference, saveThemePreference, ThemePreference } from "../theme/theme";
 
@@ -30,6 +30,8 @@ interface Preferences {
   setTheme: (theme: ThemePreference) => void;
   /** 今の言語の文言を返す。{name} は vars で置き換える */
   t: Translate;
+  /** 画面ごとにテーマを固定する（useFixedTheme 用）。null で利用者の設定に戻す */
+  setFixedTheme: (theme: "light" | "dark" | null) => void;
 }
 
 const PreferencesContext = createContext<Preferences | null>(null);
@@ -37,6 +39,7 @@ const PreferencesContext = createContext<Preferences | null>(null);
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(loadLanguage);
   const [theme, setThemeState] = useState<ThemePreference>(loadThemePreference);
+  const [fixedTheme, setFixedTheme] = useState<"light" | "dark" | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -48,9 +51,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, [language]);
 
   useEffect(() => {
-    applyTheme(theme);
     saveThemePreference(theme);
   }, [theme]);
+
+  // 固定されている画面ではその色、それ以外は利用者の設定
+  useLayoutEffect(() => {
+    applyTheme(fixedTheme ?? theme);
+  }, [theme, fixedTheme]);
 
   // 別のタブで変えられたら合わせる
   useEffect(() => {
@@ -71,7 +78,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ language, setLanguage: setLanguageState, theme, setTheme: setThemeState, t }),
+    () => ({ language, setLanguage: setLanguageState, theme, setTheme: setThemeState, t, setFixedTheme }),
     [language, theme, t],
   );
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
@@ -81,4 +88,18 @@ export function usePreferences(): Preferences {
   const value = useContext(PreferencesContext);
   if (!value) throw new Error("PreferencesProvider の中で使ってください");
   return value;
+}
+
+/**
+ * この画面を表示しているあいだ、テーマを light / dark に固定する。
+ * 画面を離れると利用者の設定に戻る。保存されている設定は変えない。
+ * ログイン前の画面（ログイン・アカウント作成）はライトで固定している。
+ * 最初の描画前の固定は index.html の先読みスクリプトが行う。
+ */
+export function useFixedTheme(theme: "light" | "dark") {
+  const { setFixedTheme } = usePreferences();
+  useLayoutEffect(() => {
+    setFixedTheme(theme);
+    return () => setFixedTheme(null);
+  }, [theme, setFixedTheme]);
 }
