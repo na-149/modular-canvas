@@ -28,6 +28,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-right: -8px; /* 歯車をバーの右端に寄せる */
   font-size: 13px;
 }
 
@@ -43,7 +44,7 @@
   border-radius: 50%;
 }
 
-.home__logout {
+.home__btn {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
@@ -58,11 +59,11 @@
   cursor: pointer;
 }
 
-.home__logout:hover {
+.home__btn:hover {
   background: var(--c-surface-muted);
 }
 
-.home__logout:focus-visible {
+.home__btn:focus-visible {
   outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
@@ -74,20 +75,8 @@
   background-size: 24px 24px;
 }
 
-.home__title {
-  margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 600;
-}
 
-.home__text {
-  margin: 0 0 4px;
-  font-size: 14px;
-}
 
-.home__text--muted {
-  color: var(--c-text-muted);
-}
 
 @media (max-width: 480px) {
   .home__name {

@@ -1,7 +1,9 @@
 import { ChangeEvent, FormEvent, InputHTMLAttributes, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthError, LoginResponse, signup, SignupField } from "../../api/auth";
+import { emailError, nameError, serverFieldErrorKey, usernameError } from "../../auth/accountValidation";
 import { PASSWORD_MAX_LENGTH, passwordProblem } from "../../auth/passwordPolicy";
+import { Translate, usePreferences } from "../../preferences/PreferencesProvider";
 import { EyeIcon, EyeOffIcon, Showcase } from "../LoginPage/LoginPage";
 import PasswordStrengthMeter from "../PasswordStrengthMeter/PasswordStrengthMeter";
 import "../LoginPage/LoginPage.css";
@@ -17,28 +19,26 @@ type Field = SignupField | "confirm";
 type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string>>;
 
-const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** 入力のチェック（サーバー server/src/passwordPolicy.js と同じ条件） */
-function validate(v: Values): Errors {
+function validate(v: Values, t: Translate): Errors {
   const e: Errors = {};
-  if (!USERNAME_PATTERN.test(v.username)) {
-    e.username = "3〜32 文字の半角英数字と _ . - で入力してください。";
-  }
-  const name = v.name.trim();
-  if (!name || [...name].length > 50) e.name = "1〜50 文字で入力してください。";
-  if (!EMAIL_PATTERN.test(v.email.trim())) e.email = "メールアドレスの形式が正しくありません。";
-  const pw = passwordProblem(v.password);
+  const u = usernameError(v.username);
+  if (u) e.username = t(u);
+  const n = nameError(v.name);
+  if (n) e.name = t(n);
+  const m = emailError(v.email);
+  if (m) e.email = t(m);
+  const pw = passwordProblem(v.password, t);
   if (pw) e.password = pw;
-  if (!v.confirm) e.confirm = "確認のため、もう一度入力してください。";
-  else if (v.confirm !== v.password) e.confirm = "パスワードが一致しません。";
+  if (!v.confirm) e.confirm = t("field.confirmRequired");
+  else if (v.confirm !== v.password) e.confirm = t("field.confirmMismatch");
   return e;
 }
 
 const FIELD_ORDER: Field[] = ["username", "name", "email", "password", "confirm"];
 
 export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: SignupPageProps) {
+  const { t, language, theme } = usePreferences();
   const uid = useId();
   const refs = {
     username: useRef<HTMLInputElement>(null),
@@ -68,7 +68,7 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
     e.preventDefault();
     if (submitting) return;
 
-    const found = validate(values);
+    const found = validate(values, t);
     setErrors(found);
     setFormError(null);
     const first = FIELD_ORDER.find((f) => found[f]);
@@ -81,19 +81,23 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
         name: values.name.trim(),
         email: values.email.trim(),
         password: values.password,
+        language,
+        theme,
       });
       onSuccess(res);
     } catch (err) {
       setSubmitting(false);
-      if (err instanceof AuthError && err.field) {
+      const key = err instanceof AuthError ? serverFieldErrorKey(err.code) : null;
+      if (err instanceof AuthError && err.field && (key || err.field === "password")) {
         // 「このユーザー名はすでに使われています」などは、その欄の下に出す
         const field = err.field;
-        setErrors((x) => ({ ...x, [field]: err.message }));
+        setErrors((x) => ({
+          ...x,
+          [field]: key ? t(key) : (passwordProblem(values.password, t) ?? t("signup.failed")),
+        }));
         requestAnimationFrame(() => refs[field].current?.focus());
       } else {
-        setFormError(
-          err instanceof AuthError ? err.message : "サーバーに接続できませんでした。ネットワークを確認してください。",
-        );
+        setFormError(err instanceof AuthError ? t("signup.failed") : t("common.networkError"));
       }
     }
   };
@@ -148,19 +152,19 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
         <div className="login__panel">
           <header className="login__header">
             <span className="brand-mark" aria-hidden="true" />
-            <h1 className="login__title">アカウントを作成</h1>
-            <p className="login__subtitle">{appName} を使うための情報を入力してください。</p>
+            <h1 className="login__title">{t("signup.title")}</h1>
+            <p className="login__subtitle">{t("signup.subtitle", { app: appName })}</p>
           </header>
 
           <form className="login__form" onSubmit={handleSubmit} noValidate>
             {textField(
               "username",
-              "ユーザー名",
+              t("signup.username"),
               { type: "text", autoComplete: "username", autoCapitalize: "none", spellCheck: false, maxLength: 32 },
-              "3〜32 文字の半角英数字と _ . -（サインインに使います）",
+              t("signup.usernameNote"),
             )}
-            {textField("name", "表示名", { type: "text", autoComplete: "name", maxLength: 50 }, "画面に表示される名前です")}
-            {textField("email", "メールアドレス", {
+            {textField("name", t("signup.name"), { type: "text", autoComplete: "name", maxLength: 50 }, t("signup.nameNote"))}
+            {textField("email", t("signup.email"), {
               type: "email",
               inputMode: "email",
               autoComplete: "email",
@@ -171,7 +175,7 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
 
             <div className="login__field">
               <label htmlFor={id("password")} className="login__label">
-                パスワード
+                {t("signup.password")}
               </label>
               <div className="login__input-wrap">
                 <input
@@ -192,7 +196,7 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
                   type="button"
                   className="login__toggle"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "パスワードを隠す" : "パスワードを表示"}
+                  aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                   aria-pressed={showPassword}
                   aria-controls={id("password")}
                   disabled={submitting}
@@ -210,7 +214,7 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
 
             <div className="login__field">
               <label htmlFor={id("confirm")} className="login__label">
-                パスワード（確認）
+                {t("signup.confirm")}
               </label>
               <input
                 ref={refs.confirm}
@@ -228,7 +232,7 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
               />
               {errorText("confirm") ??
                 (values.confirm && values.confirm === values.password && (
-                  <p className="login__hint signup__match">✓ 一致しています</p>
+                  <p className="login__hint signup__match">{t("signup.confirmMatch")}</p>
                 ))}
             </div>
 
@@ -238,12 +242,12 @@ export default function SignupPage({ onSuccess, appName = "Modular Canvas" }: Si
 
             <button type="submit" className="login__submit" disabled={submitting} aria-busy={submitting}>
               {submitting && <span className="login__spinner" aria-hidden="true" />}
-              <span>{submitting ? "作成中…" : "アカウントを作成"}</span>
+              <span>{submitting ? t("signup.submitting") : t("signup.submit")}</span>
             </button>
           </form>
 
           <p className="login__switch">
-            すでにアカウントをお持ちの方は <Link to="/login">サインイン</Link>
+            {t("signup.haveAccount")} <Link to="/login">{t("signup.signIn")}</Link>
           </p>
         </div>
       </main>

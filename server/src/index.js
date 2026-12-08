@@ -6,6 +6,7 @@ import { log, requestLogger } from "./logger.js";
 import { recordLogin } from "./loginLog.js";
 import { adminRouter, notifyUsersChanged, syncAdminPassword } from "./admin.js";
 import { signupProblem } from "./passwordPolicy.js";
+import { accountRouter, findConflict, LANGUAGES, publicUser, THEMES } from "./account.js";
 import { accessLogger } from "./accessLog.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -44,7 +45,7 @@ app.post("/api/auth/login", async (req, res) => {
   try {
     const [rows] = await pool.query(
       {
-        sql: `SELECT id, name, email, role, password_hash
+        sql: `SELECT id, username, name, email, role, language, theme, password_hash
                 FROM users
                WHERE lower(username) = ? OR lower(email) = ?
                LIMIT 1`,
@@ -65,10 +66,7 @@ app.post("/api/auth/login", async (req, res) => {
     recordLogin(req, { success: true, identifier: id, user });
     res.locals.userId = user.id; // アクセス履歴に「誰がログインしたか」を残す
     const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
-    res.json({
-      token,
-      user: { id: String(user.id), name: user.name, email: user.email, role: user.role },
-    });
+    res.json({ token, user: publicUser(user) });
   } catch (err) {
     log.error("ログイン処理中にエラーが発生しました", err);
     recordLogin(req, { success: false, identifier: id, failureReason: "server_error" });
@@ -88,47 +86,41 @@ app.post("/api/auth/signup", async (req, res) => {
   const username = body.username;
   const name = body.name.trim();
   const email = body.email.trim().toLowerCase();
+  // 作成した時点の画面の言語・テーマをそのまま引き継ぐ（設定画面で後から変えられる）
+  const language = LANGUAGES.includes(body.language) ? body.language : "ja";
+  const theme = THEMES.includes(body.theme) ? body.theme : "system";
   try {
     // 大文字・小文字の違いだけのユーザー名やメールアドレスも重複として扱う
-    const [dups] = await pool.query(
-      {
-        sql: `SELECT lower(username) = lower(?) AS sameUsername, lower(email) = ? AS sameEmail
-                FROM users
-               WHERE lower(username) = lower(?) OR lower(email) = ?`,
-        timeout: DB_TIMEOUT_MS,
-      },
-      [username, email, username, email],
-    );
-    if (dups.some((d) => d.sameUsername)) {
-      return res.status(409).json({ field: "username", message: "このユーザー名はすでに使われています" });
-    }
-    if (dups.some((d) => d.sameEmail)) {
-      return res.status(409).json({ field: "email", message: "このメールアドレスはすでに登録されています" });
-    }
+    const conflict = await findConflict({ username, email });
+    if (conflict) return res.status(409).json(conflict);
 
     const [result] = await pool.query(
       {
-        sql: "INSERT INTO users (username, email, name, role, password_hash) VALUES (?, ?, ?, 'user', ?)",
+        sql: `INSERT INTO users (username, email, name, role, language, theme, password_hash)
+              VALUES (?, ?, ?, 'user', ?, ?, ?)`,
         timeout: DB_TIMEOUT_MS,
       },
-      [username, email, name, await bcrypt.hash(body.password, 10)],
+      [username, email, name, language, theme, await bcrypt.hash(body.password, 10)],
     );
-    const user = { id: result.insertId, name, email, role: "user" };
+    const user = { id: result.insertId, username, name, email, role: "user", language, theme };
     log.info(`アカウントを作成しました: ${username}（${name}）`);
     notifyUsersChanged();
     res.locals.userId = user.id;
 
     const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
-    res.status(201).json({ token, user: { ...user, id: String(user.id) } });
+    res.status(201).json({ token, user: publicUser(user) });
   } catch (err) {
     // 同時に同じ名前で作られたとき（上の確認と登録の間に割り込まれた）
     if (err.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({ field: "username", message: "このユーザー名かメールアドレスはすでに使われています" });
+      return res.status(409).json({ field: "username", code: "username_taken", message: "このユーザー名かメールアドレスはすでに使われています" });
     }
     log.error("アカウント作成中にエラーが発生しました", err);
     res.status(500).json({ message: "サーバーエラー" });
   }
 });
+
+// 自分の設定（歯車マークの設定画面）。中身は account.js
+app.use("/api/account", accountRouter(JWT_SECRET));
 
 // 管理画面用（管理者だけ）。中身は admin.js
 app.use("/api/admin", adminRouter(JWT_SECRET));
