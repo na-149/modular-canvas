@@ -1,0 +1,239 @@
+/* サイト管理ウィジェット */
+.admin-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.admin-widget__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+.admin-widget__dot {
+  width: 7px;
+  height: 7px;
+  background: var(--c-text-muted);
+  border-radius: 50%;
+}
+
+.admin-widget__status--open .admin-widget__dot {
+  background: var(--c-success);
+  box-shadow: 0 0 0 3px var(--c-success-bg);
+}
+
+.admin-widget__status--closed .admin-widget__dot {
+  background: var(--c-warning);
+}
+
+.admin-widget__extra {
+  margin-left: auto;
+  padding: 0 6px;
+  background: var(--c-surface-muted);
+  border-radius: 999px;
+}
+
+.admin-widget__scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+}
+
+.admin-widget__empty,
+.admin-widget__forbidden {
+  margin: 0;
+  padding: 16px 8px;
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.admin-widget__forbidden {
+  color: var(--c-danger);
+}
+
+/* サーバーログ */
+.admin-logs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.admin-logs__row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 6px;
+  padding: 2px 8px;
+}
+
+.admin-logs__row:nth-child(even) {
+  background: var(--c-surface-muted);
+}
+
+.admin-logs__time {
+  color: var(--c-text-muted);
+}
+
+.admin-logs__level {
+  font-weight: 600;
+  color: var(--c-brand);
+}
+
+.admin-logs__row--warn .admin-logs__level {
+  color: var(--c-warning);
+}
+
+.admin-logs__row--error .admin-logs__level {
+  color: var(--c-danger);
+}
+
+.admin-logs__row--debug .admin-logs__level {
+  color: var(--c-text-muted);
+}
+
+.admin-logs__msg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ログイン履歴 */
+.admin-logins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-logins__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 6px 8px;
+}
+
+.admin-logins__row + .admin-logins__row {
+  border-top: 1px solid var(--c-border);
+}
+
+.admin-logins__result {
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.admin-logins__result--ok {
+  color: var(--c-success-strong);
+  background: var(--c-success-bg);
+}
+
+.admin-logins__result--ng {
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+}
+
+.admin-logins__who {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-logins__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-muted);
+}
+
+.admin-logins__detail {
+  grid-column: 2 / -1;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+/* アカウントの概要 */
+.admin-users__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.admin-users__stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+  border-radius: var(--radius-sm);
+}
+
+.admin-users__num {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+
+.admin-users__heading {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.admin-users__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-users__list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.admin-users__list li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.admin-users__name {
+  font-weight: 600;
+}
+
+.admin-users__username {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-muted);
+}
+
+.admin-users__date {
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-muted);
+}
+
+/* 管理ウィジェットの一覧（パネルの形は .ai-chat / .favorites を使う） */
+.admin-menu__note {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-muted);
+}
+
+.admin-menu__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-muted);
+}

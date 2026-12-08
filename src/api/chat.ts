@@ -18,7 +18,11 @@ export type Widget =
   | { kind: "memo"; title: string; text: string }
   | { kind: "todo"; title: string; items: string[] }
   | { kind: "counter"; title: string; start: number; step: number }
-  | { kind: "custom"; title: string; html: string };
+  | { kind: "custom"; title: string; html: string }
+  // サイト管理ウィジェット（管理者だけ）
+  | { kind: "admin_logs"; title: string; minLevel: "info" | "warn" | "error" }
+  | { kind: "admin_logins"; title: string; onlyFailures: boolean }
+  | { kind: "admin_users"; title: string };
 
 /**
  * 使っているうちに変わるウィジェットの中身（キャンバスに置くと保存される）。

@@ -29,6 +29,7 @@ export const widgetKey = (widget: Widget) => stableJson(widget);
 function favoriteErrorKey(err: unknown): MessageKey {
   if (err instanceof CanvasError) {
     if (err.code === "too_many_favorites") return "favorites.errorTooMany";
+    if (err.code === "admin_only") return "canvas.errorAdminOnly";
     if (err.code === "network") return "common.networkError";
   }
   return "favorites.errorFailed";

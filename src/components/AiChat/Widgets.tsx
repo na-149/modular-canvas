@@ -3,6 +3,7 @@ import type { TodoEntry, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { FavoriteButton } from "../Favorites/favorites";
+import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWidgets/AdminWidgets";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -39,7 +40,11 @@ export default function WidgetCard({ widget, state, onStateChange, actions, head
   );
 }
 
-const KIND_LABEL: Record<Widget["kind"], MessageKey> = {
+/** ウィジェットの種類の名前（見出しの右に出す） */
+export const KIND_LABEL: Record<Widget["kind"], MessageKey> = {
+  admin_logs: "widget.kindAdminLogs",
+  admin_logins: "widget.kindAdminLogins",
+  admin_users: "widget.kindAdminUsers",
   clock: "widget.kindClock",
   timer: "widget.kindTimer",
   memo: "widget.kindMemo",
@@ -82,6 +87,12 @@ function WidgetBody({ widget, state, onStateChange }: Pick<WidgetCardProps, "wid
     }
     case "custom":
       return <CustomWidget html={widget.html} title={widget.title} />;
+    case "admin_logs":
+      return <AdminLogsWidget minLevel={widget.minLevel} />;
+    case "admin_logins":
+      return <AdminLoginsWidget onlyFailures={widget.onlyFailures} />;
+    case "admin_users":
+      return <AdminUsersWidget />;
   }
 }
 
@@ -335,3 +346,6 @@ function CustomWidget({ html, title }: { html: string; title: string }) {
     />
   );
 }
+
+/** キャンバスで広めに出す種類 */
+export const isWideWidget = (widget: Widget) => widget.kind === "admin_logs" || widget.kind === "admin_logins";

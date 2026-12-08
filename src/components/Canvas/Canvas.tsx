@@ -3,7 +3,7 @@ import type { PlacedWidget } from "../../api/canvas";
 import type { WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import WidgetCard from "../AiChat/Widgets";
+import WidgetCard, { isWideWidget } from "../AiChat/Widgets";
 import "./Canvas.css";
 
 interface CanvasProps {
@@ -100,7 +100,7 @@ function PlacedWidgetView({ placed, onBringToFront, onMove, onStateChange, onRem
 
   return (
     <div
-      className={`canvas__item${dragPos ? " canvas__item--dragging" : ""}`}
+      className={`canvas__item${isWideWidget(placed.widget) ? " canvas__item--wide" : ""}${dragPos ? " canvas__item--dragging" : ""}`}
       style={{ left: x, top: y, zIndex: placed.z }}
       onPointerDownCapture={() => onBringToFront(placed.id)}
     >

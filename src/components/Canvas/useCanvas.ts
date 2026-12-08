@@ -13,6 +13,7 @@ const FIRST_OFFSET = 32;
 export function canvasErrorKey(err: unknown): MessageKey {
   if (err instanceof CanvasError) {
     if (err.code === "too_many_widgets") return "canvas.errorTooMany";
+    if (err.code === "admin_only") return "canvas.errorAdminOnly";
     if (err.code === "network") return "common.networkError";
   }
   return "canvas.errorFailed";

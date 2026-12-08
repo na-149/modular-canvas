@@ -6,9 +6,18 @@
  * どれにも当てはまらないときだけ custom（AI が書いた HTML）にする。
  * custom は画面側で、外と通信できない隔離された枠（sandbox の iframe）の中で動かす。
  * 画面側の表示は src/components/AiChat/Widgets.tsx。
+ *
+ * admin_ で始まる種類は「サイト管理ウィジェット」で、管理者（users.role = 'admin'）だけが作れる・置ける。
+ *   admin_logs   … サーバーログ（自動で更新）
+ *   admin_logins … ログイン履歴（自動で更新）
+ *   admin_users  … アカウントの概要（アカウントが増えると更新）
+ * 中身は管理者用 API（/api/admin/...）から読むので、権限を外されたあとは表示されない。
  */
 
-export const WIDGET_KINDS = ["clock", "timer", "memo", "todo", "counter", "custom"];
+const USER_KINDS = ["clock", "timer", "memo", "todo", "counter", "custom"];
+export const ADMIN_KINDS = ["admin_logs", "admin_logins", "admin_users"];
+export const WIDGET_KINDS = [...USER_KINDS, ...ADMIN_KINDS];
+const LOG_LEVELS = ["info", "warn", "error"];
 
 const MAX_TITLE = 40;
 const MAX_MEMO = 2000;
@@ -16,38 +25,59 @@ const MAX_TODO_ITEMS = 30;
 const MAX_TODO_ITEM = 100;
 const MAX_HTML = 30000;
 
-export const WIDGET_TOOL = {
-  functionDeclarations: [
-    {
-      name: "create_widget",
-      description:
-        "Create a small interactive widget that appears inside this chat. " +
-        "Use one of the built-in kinds whenever it fits: clock, timer, memo, todo, counter. " +
-        "Use kind 'custom' with 'html' only when none of them fits what the user asked for.",
-      parametersJsonSchema: {
-        type: "object",
-        properties: {
-          kind: { type: "string", enum: WIDGET_KINDS, description: "Which widget to create." },
-          title: { type: "string", description: "Short title shown on the widget, in the user's language." },
-          timeZone: { type: "string", description: "clock: IANA time zone such as 'Asia/Tokyo'. Omit for the user's local time." },
-          minutes: { type: "number", description: "timer: length in minutes (may be fractional, e.g. 0.5 for 30 seconds)." },
-          text: { type: "string", description: "memo: initial text." },
-          items: { type: "array", items: { type: "string" }, description: "todo: initial items." },
-          start: { type: "number", description: "counter: starting value (default 0)." },
-          step: { type: "number", description: "counter: amount added or removed per click (default 1)." },
-          html: {
-            type: "string",
-            description:
-              "custom only: a self-contained HTML fragment with inline <style> and <script>. " +
-              "It runs in a sandboxed frame about 360px wide with no network access: do not load external scripts, fonts, images or data. " +
-              "Use the CSS system colors Canvas and CanvasText (or light-dark()) so it works in light and dark mode.",
+/** AI に渡す道具。管理者には管理ウィジェットも作れる形で渡す */
+export function widgetTool({ admin = false } = {}) {
+  return {
+    functionDeclarations: [
+      {
+        name: "create_widget",
+        description:
+          "Create a small interactive widget that appears inside this chat. " +
+          "Use one of the built-in kinds whenever it fits: clock, timer, memo, todo, counter. " +
+          "Use kind 'custom' with 'html' only when none of them fits what the user asked for." +
+          (admin
+            ? " The user is a site administrator, so these site-management kinds are also available: " +
+              "admin_logs (live server log), admin_logins (live login history), admin_users (account overview)."
+            : ""),
+        parametersJsonSchema: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: admin ? WIDGET_KINDS : USER_KINDS, description: "Which widget to create." },
+            title: { type: "string", description: "Short title shown on the widget, in the user's language." },
+            timeZone: { type: "string", description: "clock: IANA time zone such as 'Asia/Tokyo'. Omit for the user's local time." },
+            minutes: { type: "number", description: "timer: length in minutes (may be fractional, e.g. 0.5 for 30 seconds)." },
+            text: { type: "string", description: "memo: initial text." },
+            items: { type: "array", items: { type: "string" }, description: "todo: initial items." },
+            start: { type: "number", description: "counter: starting value (default 0)." },
+            step: { type: "number", description: "counter: amount added or removed per click (default 1)." },
+            ...(admin
+              ? {
+                  minLevel: {
+                    type: "string",
+                    enum: LOG_LEVELS,
+                    description: "admin_logs: lowest log level to show (info = everything, warn = warnings and errors, error = errors only).",
+                  },
+                  onlyFailures: { type: "boolean", description: "admin_logins: show only failed logins." },
+                }
+              : {}),
+            html: {
+              type: "string",
+              description:
+                "custom only: a self-contained HTML fragment with inline <style> and <script>. " +
+                "It runs in a sandboxed frame about 360px wide with no network access: do not load external scripts, fonts, images or data. " +
+                "Use the CSS system colors Canvas and CanvasText (or light-dark()) so it works in light and dark mode.",
+            },
           },
+          required: ["kind", "title"],
         },
-        required: ["kind", "title"],
       },
-    },
-  ],
-};
+    ],
+  };
+}
+
+export const ADMIN_WIDGET_PROMPT = `The user is a site administrator. When they ask for a widget that shows server logs, login history or accounts, use the admin_logs, admin_logins or admin_users kind.`;
+
+export const NON_ADMIN_WIDGET_PROMPT = `The user is not a site administrator. If they ask for a widget that shows this site's server logs, login history or account data, explain in one sentence that only administrators can add those widgets. Do not create a custom widget that imitates them with made-up data.`;
 
 export const WIDGET_PROMPT = `When the user asks you to create, make or show a widget, tool, gadget or small app (for example a timer, a clock, a memo, a to-do list, a counter, a calculator), call the create_widget function.
 Prefer the built-in kinds. Use kind "custom" only when none of them fits.
@@ -67,9 +97,10 @@ function validTimeZone(tz) {
 }
 
 /** AI が渡してきた値を確かめて、画面に送る形にする。使えなければ null */
-export function normalizeWidget(args) {
+export function normalizeWidget(args, { admin = false } = {}) {
   const kind = args?.kind;
   if (!WIDGET_KINDS.includes(kind)) return null;
+  if (ADMIN_KINDS.includes(kind) && !admin) return null; // 管理ウィジェットは管理者だけ
   const title = clip(args.title, MAX_TITLE) || kind;
 
   switch (kind) {
@@ -92,6 +123,12 @@ export function normalizeWidget(args) {
         start: isFiniteNumber(args.start) ? args.start : 0,
         step: isFiniteNumber(args.step) && args.step !== 0 ? Math.abs(args.step) : 1,
       };
+    case "admin_logs":
+      return { kind, title, minLevel: LOG_LEVELS.includes(args.minLevel) ? args.minLevel : "info" };
+    case "admin_logins":
+      return { kind, title, onlyFailures: args.onlyFailures === true };
+    case "admin_users":
+      return { kind, title };
     case "custom": {
       const html = typeof args.html === "string" ? args.html.trim() : "";
       if (!html || html.length > MAX_HTML) return null;
@@ -106,13 +143,15 @@ export function normalizeWidget(args) {
  * 画面から届いたウィジェット（normalizeWidget の結果の形）をもう一度確かめる。
  * キャンバスに置くときに使う。画面から届く値は信用せず、AI から届いたときと同じ決まりで直す。
  */
-export function normalizeClientWidget(widget) {
+export function normalizeClientWidget(widget, options) {
   if (widget?.kind === "timer") {
     const seconds = Number(widget.seconds);
-    return normalizeWidget({ ...widget, minutes: Number.isFinite(seconds) ? seconds / 60 : undefined });
+    return normalizeWidget({ ...widget, minutes: Number.isFinite(seconds) ? seconds / 60 : undefined }, options);
   }
-  return normalizeWidget(widget);
+  return normalizeWidget(widget, options);
 }
+
+export const isAdminKind = (kind) => ADMIN_KINDS.includes(kind);
 
 const MAX_STATE_MEMO = 5000;
 const MAX_STATE_TODO_ITEMS = 100;

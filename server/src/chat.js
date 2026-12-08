@@ -17,7 +17,8 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { log } from "./logger.js";
-import { normalizeWidget, WIDGET_PROMPT, WIDGET_TOOL } from "./widgets.js";
+import { ADMIN_WIDGET_PROMPT, NON_ADMIN_WIDGET_PROMPT, normalizeWidget, WIDGET_PROMPT, widgetTool } from "./widgets.js";
+import { userIsAdmin } from "./admin.js";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
@@ -122,6 +123,8 @@ export function chatRouter(jwtSecret) {
     }
 
     client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    // 管理者には、サイト管理ウィジェットも作れる道具を渡す
+    const admin = await userIsAdmin(req.userId);
     const language = req.body.language === "en" ? "en" : "ja";
 
     // 画面を閉じるなどで接続が切れたら、Gemini への問い合わせも止める
@@ -154,8 +157,10 @@ export function chatRouter(jwtSecret) {
             model,
             contents,
             config: {
-              systemInstruction: `${SYSTEM_PROMPT}\n${WIDGET_PROMPT}\n${LANGUAGE_NOTE[language]}`,
-              tools: [WIDGET_TOOL],
+              systemInstruction: [SYSTEM_PROMPT, WIDGET_PROMPT, admin ? ADMIN_WIDGET_PROMPT : NON_ADMIN_WIDGET_PROMPT, LANGUAGE_NOTE[language]]
+                .filter(Boolean)
+                .join("\n"),
+              tools: [widgetTool({ admin })],
               abortSignal: controller.signal,
             },
           });
@@ -182,7 +187,7 @@ export function chatRouter(jwtSecret) {
             produced = true;
           }
           if (part.functionCall?.name === "create_widget" && widgets.length < MAX_WIDGETS_PER_REPLY) {
-            const widget = normalizeWidget(part.functionCall.args);
+            const widget = normalizeWidget(part.functionCall.args, { admin });
             if (!widget) {
               log.warn(`AI チャット: 使えないウィジェットが届いたので捨てました: ${req.username}`);
               continue;
