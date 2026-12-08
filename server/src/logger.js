@@ -57,9 +57,12 @@ function describeError(err) {
     ECONNREFUSED: "接続先が起動していないか、接続を拒否されました",
     ENOTFOUND: "接続先のホスト名が見つかりません",
     ETIMEDOUT: "接続がタイムアウトしました",
-    "28P01": "データベースのユーザー名かパスワードが違います",
-    "3D000": "データベースが存在しません（migrate が完了しているか確認してください）",
-    "42P01": "テーブルが存在しません（migrate が完了しているか確認してください）",
+    ER_ACCESS_DENIED_ERROR: "データベースのユーザー名かパスワードが違います",
+    ER_DBACCESS_DENIED_ERROR: "このデータベースを使う権限がありません（migrate が完了しているか確認してください）",
+    ER_BAD_DB_ERROR: "データベースが存在しません（migrate が完了しているか確認してください）",
+    ER_NO_SUCH_TABLE: "テーブルが存在しません（migrate が完了しているか確認してください）",
+    PROTOCOL_CONNECTION_LOST: "データベースとの接続が切れました",
+    PROTOCOL_SEQUENCE_TIMEOUT: "データベースから時間内に応答がありませんでした",
   };
   const hint = hints[err.code];
   return hint ? `${hint}（${err.code}: ${err.message}）` : err.message;

@@ -16,8 +16,8 @@
 
 ### VS Code で見る（おすすめ）
 
-1. PostgreSQL 拡張で、次の内容で新しく接続します
-   - ホスト: `localhost`　ポート: `5432`
+1. Database Client 拡張（`cweijan.vscode-mysql-client2`）で、MySQL として次の内容で新しく接続します
+   - ホスト: `localhost`　ポート: `3307`（3306 ではありません）
    - ユーザー: `canvas`　パスワード: `canvas`
    - データベース: `canvas_logs`
 2. 一覧の「Views」から **ログイン履歴** を開きます
@@ -28,14 +28,24 @@
 
 ```sh
 # 最新20件
-docker compose exec db psql -U canvas -d canvas_logs -c 'SELECT * FROM "ログイン履歴" LIMIT 20'
+docker compose exec db mysql -ucanvas -pcanvas -t canvas_logs -e "SELECT * FROM ログイン履歴 LIMIT 20"
 
 # 失敗だけ
-docker compose exec db psql -U canvas -d canvas_logs -c "SELECT * FROM \"ログイン履歴\" WHERE \"結果\" = '失敗' LIMIT 20"
+docker compose exec db mysql -ucanvas -pcanvas -t canvas_logs -e "SELECT * FROM ログイン履歴 WHERE 結果 = '失敗' LIMIT 20"
 
 # 日別の集計
-docker compose exec db psql -U canvas -d canvas_logs -c 'SELECT * FROM "ログイン集計_日別"'
+docker compose exec db mysql -ucanvas -pcanvas -t canvas_logs -e "SELECT * FROM ログイン集計_日別"
 ```
+
+最初に出る `Using a password on the command line interface can be insecure.` は気にしなくて大丈夫です。
+
+PC に入れた MySQL を使っている場合（README の「PC に入れた MySQL を使う」）は、データは PC の MySQL にあります。
+`docker compose exec db` の代わりに、PC の `mysql` コマンドか MySQL Workbench で `localhost:3306` に接続して、同じ SQL を実行します。
+
+```sh
+mysql -ucanvas -p canvas_logs -e "SELECT * FROM ログイン履歴 LIMIT 20"
+```
+ログイン履歴の元データ（`login_logs`）の日時は UTC（日本時間の 9 時間前）で保存されています。
 
 ## 項目の意味（ログイン履歴）
 
