@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthError, login, LoginResponse } from "../../api/auth";
-import { usePreferences } from "../../preferences/PreferencesProvider";
+import { useFixedTheme, usePreferences } from "../../preferences/PreferencesProvider";
 import "./LoginPage.css";
 
 interface LoginPageProps {
@@ -25,6 +25,7 @@ const TEST_ACCOUNTS = import.meta.env.DEV
 
 export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: LoginPageProps) {
   const { t } = usePreferences();
+  useFixedTheme("light"); // ログイン前の画面は設定に関係なくライト
   const uid = useId();
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
