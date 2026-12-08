@@ -3,6 +3,8 @@ import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import SettingsMenu from "../Settings/SettingsMenu";
 import AiChat from "../AiChat/AiChat";
+import Canvas from "../Canvas/Canvas";
+import { useCanvas } from "../Canvas/useCanvas";
 import "./HomePage.css";
 
 interface HomePageProps {
@@ -18,6 +20,7 @@ interface HomePageProps {
  */
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
+  const canvas = useCanvas(token, onLogout);
 
   return (
     <div className="home">
@@ -27,7 +30,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
           Modular Canvas
         </div>
         <div className="home__user">
-          <AiChat token={token} onLoginRequired={onLogout} />
+          <AiChat token={token} onLoginRequired={onLogout} onPlaceWidget={canvas.place} />
           {user.role === "admin" && (
             <Link to="/admin" className="home__btn">
               {t("common.adminConsole")}
@@ -44,8 +47,16 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
         </div>
       </header>
 
-      {/* キャンバス。ここには情報を置かない */}
-      <main className="home__main" aria-label={t("common.canvas")} />
+      {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
+      <Canvas
+        canvasRef={canvas.canvasRef}
+        widgets={canvas.widgets}
+        error={canvas.error}
+        onBringToFront={canvas.bringToFront}
+        onMove={canvas.move}
+        onStateChange={canvas.changeState}
+        onRemove={canvas.remove}
+      />
     </div>
   );
 }

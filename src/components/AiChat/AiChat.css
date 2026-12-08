@@ -537,3 +537,48 @@
   width: 100%;
   border: 0;
 }
+
+/* 見出しの右の小さなボタン（キャンバスから取り除く など） */
+.widget__icon-btn {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.widget__icon-btn:hover {
+  color: var(--c-text);
+  background: var(--c-border);
+}
+
+.widget__icon-btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+/* チャットの中のウィジェットの下：「キャンバスに置く」 */
+.ai-chat__place {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: -2px;
+  font-size: 12px;
+}
+
+.ai-chat__place-error {
+  color: var(--c-danger);
+}
+
+.ai-chat__place-done {
+  color: var(--c-success-strong);
+}

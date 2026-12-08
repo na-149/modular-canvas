@@ -1,0 +1,153 @@
+/**
+ * キャンバスに置いたウィジェット（/api/canvas/...）。表は db/init/06_canvas_widgets.sql。
+ *
+ *   GET    /api/canvas/widgets       自分のキャンバスのウィジェット（奥から手前の順）
+ *   POST   /api/canvas/widgets       置く        { widget, state?, x, y }
+ *   PATCH  /api/canvas/widgets/:id   動かす・中身を保存する { x?, y?, front?, state? }（front: true で一番手前へ）
+ *   DELETE /api/canvas/widgets/:id   取り除く
+ *
+ * どれも「Authorization: Bearer <ログイン時のトークン>」が必要。自分のウィジェットにしか触れない。
+ */
+import express from "express";
+import jwt from "jsonwebtoken";
+import { DB_TIMEOUT_MS, pool } from "./db.js";
+import { log } from "./logger.js";
+import { normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+
+/** 1 人が置けるウィジェットの数 */
+const MAX_WIDGETS = 50;
+/** 位置の上限（px）。キャンバスの外へ飛んでいかないように */
+const MAX_POSITION = 20000;
+
+const query = (sql, params) => pool.query({ sql, timeout: DB_TIMEOUT_MS }, params);
+
+const clampPosition = (v) => Math.min(MAX_POSITION, Math.max(0, Math.round(v)));
+const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
+
+/** mysql2 は JSON 列を読み込み済みの値で返すが、文字列で来る設定でも動くようにする */
+const parseJson = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+
+const toClient = (row) => ({
+  id: String(row.id),
+  widget: parseJson(row.widget),
+  state: parseJson(row.state),
+  x: row.x,
+  y: row.y,
+  z: row.z,
+});
+
+export function canvasRouter(jwtSecret) {
+  const router = express.Router();
+
+  // ログイン中のユーザーだけを通す
+  router.use((req, res, next) => {
+    const token = req.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    try {
+      const payload = jwt.verify(token ?? "", jwtSecret);
+      if (payload.purpose) throw new Error("not a login token"); // 本人確認用のトークンでは使えない
+      req.userId = Number(payload.sub);
+      next();
+    } catch {
+      res.status(401).json({ code: "login_required", message: "ログインし直してください" });
+    }
+  });
+
+  router.get("/widgets", async (req, res, next) => {
+    try {
+      const [rows] = await query(
+        "SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE user_id = ? ORDER BY z, id",
+        [req.userId],
+      );
+      res.json({ widgets: rows.map(toClient) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/widgets", async (req, res, next) => {
+    const widget = normalizeClientWidget(req.body?.widget);
+    if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
+    const state = req.body.state === undefined ? null : normalizeWidgetState(widget.kind, req.body.state);
+    if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
+    const x = clampPosition(isNumber(req.body.x) ? req.body.x : 0);
+    const y = clampPosition(isNumber(req.body.y) ? req.body.y : 0);
+
+    try {
+      const [[{ count, maxZ }]] = await query(
+        "SELECT COUNT(*) AS count, COALESCE(MAX(z), 0) AS maxZ FROM canvas_widgets WHERE user_id = ?",
+        [req.userId],
+      );
+      if (count >= MAX_WIDGETS) {
+        return res.status(409).json({ code: "too_many_widgets", message: `キャンバスに置けるのは ${MAX_WIDGETS} 個までです` });
+      }
+      const z = Number(maxZ) + 1;
+      const [result] = await query(
+        "INSERT INTO canvas_widgets (user_id, widget, state, x, y, z) VALUES (?, ?, ?, ?, ?, ?)",
+        [req.userId, JSON.stringify(widget), state === null ? null : JSON.stringify(state), x, y, z],
+      );
+      log.info(`キャンバスにウィジェットを置きました: ユーザー番号 ${req.userId}（${widget.kind}「${widget.title}」）`);
+      res.status(201).json({ widget: { id: String(result.insertId), widget, state, x, y, z } });
+    } catch (err) {
+      // ユーザーが消されていた（外部キーの制約）
+      if (err.code === "ER_NO_REFERENCED_ROW_2") return res.status(401).json({ code: "login_required", message: "ログインし直してください" });
+      next(err);
+    }
+  });
+
+  router.patch("/widgets/:id", async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id)) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
+    const body = req.body ?? {};
+
+    try {
+      const [[row]] = await query("SELECT widget FROM canvas_widgets WHERE id = ? AND user_id = ?", [id, req.userId]);
+      if (!row) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
+
+      const sets = [];
+      const params = [];
+      if (isNumber(body.x)) {
+        sets.push("x = ?");
+        params.push(clampPosition(body.x));
+      }
+      if (isNumber(body.y)) {
+        sets.push("y = ?");
+        params.push(clampPosition(body.y));
+      }
+      if (body.state !== undefined) {
+        const state = normalizeWidgetState(parseJson(row.widget).kind, body.state);
+        if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
+        sets.push("state = ?");
+        params.push(state === null ? null : JSON.stringify(state));
+      }
+      if (body.front === true) {
+        // 同じ表を読みながら更新できないので、先に一番手前の値を読む
+        const [[{ maxZ }]] = await query("SELECT COALESCE(MAX(z), 0) AS maxZ FROM canvas_widgets WHERE user_id = ?", [req.userId]);
+        sets.push("z = ?");
+        params.push(Number(maxZ) + 1);
+      }
+      if (sets.length === 0) return res.status(400).json({ code: "nothing_to_update", message: "変更する内容がありません" });
+
+      sets.push("updated_at = UTC_TIMESTAMP(3)");
+      await query(`UPDATE canvas_widgets SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`, [...params, id, req.userId]);
+      const [[updated]] = await query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id = ?", [id]);
+      res.json({ widget: toClient(updated) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete("/widgets/:id", async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id)) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
+    try {
+      const [result] = await query("DELETE FROM canvas_widgets WHERE id = ? AND user_id = ?", [id, req.userId]);
+      if (result.affectedRows === 0) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
+      log.info(`キャンバスからウィジェットを取り除きました: ユーザー番号 ${req.userId}`);
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  return router;
+}

@@ -1,23 +1,37 @@
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import type { Widget } from "../../api/chat";
+import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useRef, useState } from "react";
+import type { TodoEntry, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 
 /**
- * AI チャットで届いたウィジェットを、チャットの中でそのまま動かす。
+ * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
  * 決まった種類はここで描き、custom（AI が書いた HTML）は外と通信できない枠の中で動かす。
- * 中の状態（タイマーの残りやメモの文）はこのタブを開いているあいだだけ残る。
+ *
+ * メモの文・ToDo の項目・カウンターの値（WidgetState）は呼び出し側が持つ。
+ * キャンバスではそれをサーバーに保存する。タイマーの残り時間などは保存しない。
  */
-export default function WidgetCard({ widget }: { widget: Widget }) {
+interface WidgetCardProps {
+  widget: Widget;
+  state: WidgetState;
+  onStateChange: (state: WidgetState) => void;
+  /** 見出しの右に並べるボタン（キャンバスに置く・取り除く など） */
+  actions?: ReactNode;
+  /** 見出しに付ける属性（キャンバスではドラッグで動かす取っ手にする） */
+  headerProps?: HTMLAttributes<HTMLElement>;
+  className?: string;
+}
+
+export default function WidgetCard({ widget, state, onStateChange, actions, headerProps, className }: WidgetCardProps) {
   const { t } = usePreferences();
   return (
-    <section className="widget" aria-label={widget.title}>
-      <header className="widget__head">
+    <section className={`widget${className ? ` ${className}` : ""}`} aria-label={widget.title}>
+      <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
+        {actions}
       </header>
       <div className="widget__body">
-        <WidgetBody widget={widget} />
+        <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
       </div>
     </section>
   );
@@ -32,18 +46,38 @@ const KIND_LABEL: Record<Widget["kind"], MessageKey> = {
   custom: "widget.kindCustom",
 };
 
-function WidgetBody({ widget }: { widget: Widget }) {
+/** 作られたときの中身 */
+export function initialWidgetState(widget: Widget): WidgetState {
+  switch (widget.kind) {
+    case "memo":
+      return { text: widget.text };
+    case "todo":
+      return { items: widget.items.map((text) => ({ text, done: false })) };
+    case "counter":
+      return { value: widget.start };
+    default:
+      return null;
+  }
+}
+
+function WidgetBody({ widget, state, onStateChange }: Pick<WidgetCardProps, "widget" | "state" | "onStateChange">) {
   switch (widget.kind) {
     case "clock":
       return <ClockWidget timeZone={widget.timeZone} />;
     case "timer":
       return <TimerWidget seconds={widget.seconds} />;
-    case "memo":
-      return <MemoWidget text={widget.text} title={widget.title} />;
-    case "todo":
-      return <TodoWidget items={widget.items} />;
-    case "counter":
-      return <CounterWidget start={widget.start} step={widget.step} />;
+    case "memo": {
+      const text = state && "text" in state ? state.text : widget.text;
+      return <MemoWidget text={text} title={widget.title} onChange={(text) => onStateChange({ text })} />;
+    }
+    case "todo": {
+      const items = state && "items" in state ? state.items : widget.items.map((text) => ({ text, done: false }));
+      return <TodoWidget items={items} onChange={(items) => onStateChange({ items })} />;
+    }
+    case "counter": {
+      const value = state && "value" in state ? state.value : widget.start;
+      return <CounterWidget value={value} start={widget.start} step={widget.step} onChange={(value) => onStateChange({ value })} />;
+    }
     case "custom":
       return <CustomWidget html={widget.html} title={widget.title} />;
   }
@@ -149,59 +183,51 @@ function TimerWidget({ seconds }: { seconds: number }) {
 
 /* ---------- メモ ---------- */
 
-function MemoWidget({ text, title }: { text: string; title: string }) {
-  const [value, setValue] = useState(text);
+function MemoWidget({ text, title, onChange }: { text: string; title: string; onChange: (text: string) => void }) {
   return (
     <textarea
       className="widget-memo"
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
+      value={text}
+      maxLength={5000}
+      onChange={(e) => onChange(e.target.value)}
       aria-label={title}
-      rows={Math.min(10, Math.max(4, value.split("\n").length + 1))}
+      rows={Math.min(10, Math.max(4, text.split("\n").length + 1))}
     />
   );
 }
 
 /* ---------- ToDo ---------- */
 
-interface TodoItem {
-  id: number;
-  text: string;
-  done: boolean;
-}
-
-function TodoWidget({ items }: { items: string[] }) {
+function TodoWidget({ items, onChange }: { items: TodoEntry[]; onChange: (items: TodoEntry[]) => void }) {
   const { t } = usePreferences();
   const uid = useId();
-  const nextId = useRef(items.length);
-  const [list, setList] = useState<TodoItem[]>(() => items.map((text, id) => ({ id, text, done: false })));
   const [draft, setDraft] = useState("");
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text) return;
-    setList((prev) => [...prev, { id: nextId.current++, text, done: false }]);
+    if (!text || items.length >= 100) return;
+    onChange([...items, { text, done: false }]);
     setDraft("");
   };
 
   return (
     <div className="widget-todo">
-      {list.length > 0 && (
+      {items.length > 0 && (
         <ul className="widget-todo__list">
-          {list.map((item) => (
-            <li key={item.id} className={`widget-todo__item${item.done ? " widget-todo__item--done" : ""}`}>
+          {items.map((item, i) => (
+            <li key={i} className={`widget-todo__item${item.done ? " widget-todo__item--done" : ""}`}>
               <input
                 type="checkbox"
-                id={`${uid}-${item.id}`}
+                id={`${uid}-${i}`}
                 checked={item.done}
-                onChange={() => setList((prev) => prev.map((i) => (i.id === item.id ? { ...i, done: !i.done } : i)))}
+                onChange={() => onChange(items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
               />
-              <label htmlFor={`${uid}-${item.id}`}>{item.text}</label>
+              <label htmlFor={`${uid}-${i}`}>{item.text}</label>
               <button
                 type="button"
                 className="widget-todo__remove"
-                onClick={() => setList((prev) => prev.filter((i) => i.id !== item.id))}
+                onClick={() => onChange(items.filter((_, j) => j !== i))}
                 aria-label={t("widget.remove", { item: item.text })}
               >
                 ×
@@ -229,23 +255,32 @@ function TodoWidget({ items }: { items: string[] }) {
 
 /* ---------- カウンター ---------- */
 
-function CounterWidget({ start, step }: { start: number; step: number }) {
+function CounterWidget({
+  value,
+  start,
+  step,
+  onChange,
+}: {
+  value: number;
+  start: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
   const { t } = usePreferences();
-  const [value, setValue] = useState(start);
-  // 0.1 + 0.2 のような小数のずれを表示に出さない
-  const shown = Number(value.toFixed(10));
+  // 0.1 + 0.2 のような小数のずれを残さない
+  const tidy = (v: number) => Number(v.toFixed(10));
   return (
     <div className="widget-counter">
-      <button type="button" className="widget__btn widget-counter__btn" onClick={() => setValue((v) => v - step)} aria-label={t("widget.decrease")}>
+      <button type="button" className="widget__btn widget-counter__btn" onClick={() => onChange(tidy(value - step))} aria-label={t("widget.decrease")}>
         −
       </button>
       <output className="widget-counter__value" aria-live="polite">
-        {shown}
+        {value}
       </output>
-      <button type="button" className="widget__btn widget-counter__btn" onClick={() => setValue((v) => v + step)} aria-label={t("widget.increase")}>
+      <button type="button" className="widget__btn widget-counter__btn" onClick={() => onChange(tidy(value + step))} aria-label={t("widget.increase")}>
         +
       </button>
-      <button type="button" className="widget__btn" onClick={() => setValue(start)}>
+      <button type="button" className="widget__btn" onClick={() => onChange(start)}>
         {t("widget.reset")}
       </button>
     </div>

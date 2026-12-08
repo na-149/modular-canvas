@@ -101,3 +101,41 @@ export function normalizeWidget(args) {
       return null;
   }
 }
+
+/**
+ * 画面から届いたウィジェット（normalizeWidget の結果の形）をもう一度確かめる。
+ * キャンバスに置くときに使う。画面から届く値は信用せず、AI から届いたときと同じ決まりで直す。
+ */
+export function normalizeClientWidget(widget) {
+  if (widget?.kind === "timer") {
+    const seconds = Number(widget.seconds);
+    return normalizeWidget({ ...widget, minutes: Number.isFinite(seconds) ? seconds / 60 : undefined });
+  }
+  return normalizeWidget(widget);
+}
+
+const MAX_STATE_MEMO = 5000;
+const MAX_STATE_TODO_ITEMS = 100;
+
+/**
+ * 使っているうちに変わる中身（メモの文・ToDo の項目・カウンターの値）を確かめる。
+ * 中身を持たない種類は null。おかしな値は undefined（受け付けない）。
+ */
+export function normalizeWidgetState(kind, state) {
+  switch (kind) {
+    case "memo":
+      return typeof state?.text === "string" ? { text: state.text.slice(0, MAX_STATE_MEMO) } : undefined;
+    case "todo": {
+      if (!Array.isArray(state?.items)) return undefined;
+      const items = state.items
+        .filter((i) => typeof i?.text === "string" && i.text.trim())
+        .slice(0, MAX_STATE_TODO_ITEMS)
+        .map((i) => ({ text: i.text.trim().slice(0, MAX_TODO_ITEM), done: i.done === true }));
+      return { items };
+    }
+    case "counter":
+      return isFiniteNumber(state?.value) ? { value: state.value } : undefined;
+    default:
+      return null;
+  }
+}

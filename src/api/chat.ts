@@ -20,6 +20,16 @@ export type Widget =
   | { kind: "counter"; title: string; start: number; step: number }
   | { kind: "custom"; title: string; html: string };
 
+/**
+ * 使っているうちに変わるウィジェットの中身（キャンバスに置くと保存される）。
+ *   memo → { text } / todo → { items } / counter → { value } / それ以外 → null
+ */
+export interface TodoEntry {
+  text: string;
+  done: boolean;
+}
+export type WidgetState = { text: string } | { items: TodoEntry[] } | { value: number } | null;
+
 export interface StreamHandlers {
   onText: (text: string) => void;
   onWidget: (widget: Widget) => void;

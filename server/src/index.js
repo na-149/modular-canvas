@@ -9,6 +9,7 @@ import { signupProblem } from "./passwordPolicy.js";
 import { accountRouter, findConflict, LANGUAGES, publicUser, THEMES } from "./account.js";
 import { accessLogger } from "./accessLog.js";
 import { chatRouter } from "./chat.js";
+import { canvasRouter } from "./canvas.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
@@ -125,6 +126,9 @@ app.use("/api/account", accountRouter(JWT_SECRET));
 
 // 上部バーの AI チャット。中身は chat.js
 app.use("/api/chat", chatRouter(JWT_SECRET));
+
+// キャンバスに置いたウィジェット。中身は canvas.js
+app.use("/api/canvas", canvasRouter(JWT_SECRET));
 
 // 管理画面用（管理者だけ）。中身は admin.js
 app.use("/api/admin", adminRouter(JWT_SECRET));

@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CanvasError, listWidgets, PlacedWidget, placeWidget, removeWidget, updateWidget } from "../../api/canvas";
+import type { Widget, WidgetState } from "../../api/chat";
+import type { MessageKey } from "../../i18n/messages";
+
+/** 中身（メモの文など）を打っているあいだは保存せず、手が止まってから保存するまでの時間 */
+const SAVE_STATE_DELAY_MS = 600;
+/** 新しく置くウィジェットを、前のものから少しずつずらす幅 */
+const CASCADE_STEP = 28;
+const CASCADE_COUNT = 10;
+const FIRST_OFFSET = 32;
+
+export function canvasErrorKey(err: unknown): MessageKey {
+  if (err instanceof CanvasError) {
+    if (err.code === "too_many_widgets") return "canvas.errorTooMany";
+    if (err.code === "network") return "common.networkError";
+  }
+  return "canvas.errorFailed";
+}
+
+/**
+ * キャンバスに置いたウィジェットを読み込み、置く・動かす・中身を保存する・取り除く。
+ * 画面はすぐに変え、サーバーへの保存は後ろで行う（失敗したら知らせる）。
+ */
+export function useCanvas(token: string, onLoginRequired: () => void) {
+  const [widgets, setWidgets] = useState<PlacedWidget[]>([]);
+  const [error, setError] = useState<MessageKey | null>(null);
+  /** キャンバスの要素（新しく置くときに、いま見えている場所の左上を基準にする） */
+  const canvasRef = useRef<HTMLElement>(null);
+  /** 次に置く位置の番号（続けて置いても重ならないように、押した時点で数える） */
+  const nextSlot = useRef(0);
+  const pendingStates = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; state: WidgetState }>());
+
+  const fail = useCallback(
+    (err: unknown) => {
+      if (err instanceof CanvasError && err.status === 401) return onLoginRequired();
+      setError(canvasErrorKey(err));
+    },
+    [onLoginRequired],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    listWidgets(token).then(
+      (list) => {
+        if (cancelled) return;
+        setWidgets(list);
+        nextSlot.current = list.length;
+      },
+      (err) => !cancelled && fail(err),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token, fail]);
+
+  // 知らせは少したったら消す
+  useEffect(() => {
+    if (!error) return;
+    const id = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(id);
+  }, [error]);
+
+  /** 保存を待っている中身を、すぐに保存する */
+  const flushState = useCallback(
+    (id: string) => {
+      const pending = pendingStates.current.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingStates.current.delete(id);
+      updateWidget(token, id, { state: pending.state }).catch(fail);
+    },
+    [token, fail],
+  );
+
+  // 画面を離れるときは、保存を待っている中身を送ってしまう
+  useEffect(() => {
+    const pending = pendingStates.current;
+    return () => [...pending.keys()].forEach(flushState);
+  }, [flushState]);
+
+  /** チャットのウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す */
+  const place = useCallback(
+    async (widget: Widget, state: WidgetState): Promise<MessageKey | null> => {
+      const el = canvasRef.current;
+      const offset = FIRST_OFFSET + CASCADE_STEP * (nextSlot.current++ % CASCADE_COUNT);
+      const x = (el?.scrollLeft ?? 0) + offset;
+      const y = (el?.scrollTop ?? 0) + offset;
+      try {
+        const placed = await placeWidget(token, widget, state, x, y);
+        setWidgets((prev) => [...prev, placed]);
+        return null;
+      } catch (err) {
+        if (err instanceof CanvasError && err.status === 401) {
+          onLoginRequired();
+          return null;
+        }
+        return canvasErrorKey(err);
+      }
+    },
+    [token, onLoginRequired],
+  );
+
+  /** 一番手前に出す（画面だけ。保存は move と一緒に行う） */
+  const bringToFront = useCallback((id: string) => {
+    setWidgets((prev) => {
+      const maxZ = Math.max(0, ...prev.map((w) => w.z));
+      const target = prev.find((w) => w.id === id);
+      if (!target || (target.z === maxZ && prev.filter((w) => w.z === maxZ).length === 1)) return prev;
+      return prev.map((w) => (w.id === id ? { ...w, z: maxZ + 1 } : w));
+    });
+  }, []);
+
+  const move = useCallback(
+    (id: string, x: number, y: number) => {
+      x = Math.max(0, Math.round(x));
+      y = Math.max(0, Math.round(y));
+      setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, x, y } : w)));
+      updateWidget(token, id, { x, y, front: true }).catch(fail);
+    },
+    [token, fail],
+  );
+
+  const changeState = useCallback(
+    (id: string, state: WidgetState) => {
+      setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, state } : w)));
+      const pending = pendingStates.current.get(id);
+      if (pending) clearTimeout(pending.timer);
+      const timer = setTimeout(() => flushState(id), SAVE_STATE_DELAY_MS);
+      pendingStates.current.set(id, { timer, state });
+    },
+    [flushState],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      const pending = pendingStates.current.get(id);
+      if (pending) clearTimeout(pending.timer);
+      pendingStates.current.delete(id);
+
+      let removed: PlacedWidget | undefined;
+      setWidgets((prev) => {
+        removed = prev.find((w) => w.id === id);
+        return prev.filter((w) => w.id !== id);
+      });
+      removeWidget(token, id).catch((err) => {
+        // 取り除けなかったら元に戻す
+        if (removed) setWidgets((prev) => [...prev, removed!]);
+        fail(err);
+      });
+    },
+    [token, fail],
+  );
+
+  return { widgets, error, canvasRef, place, bringToFront, move, changeState, remove };
+}

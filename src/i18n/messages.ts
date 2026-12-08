@@ -153,6 +153,18 @@ const ja = {
   "chat.errorRefused": "この内容にはお答えできませんでした。聞き方を変えてみてください。",
   "chat.errorTooLong": "会話が長くなりすぎました。「新しい会話」から始め直してください。",
   "chat.errorFailed": "AI から返事をもらえませんでした。時間をおいて再度お試しください。",
+  "chat.place": "キャンバスに置く",
+  "chat.placing": "置いています…",
+  "chat.placed": "キャンバスに置きました",
+
+  // キャンバス
+  "canvas.moveHint": "ドラッグで動かせます",
+  "canvas.moveLabel": "{title}（矢印キーで動かせます）",
+  "canvas.remove": "「{title}」をキャンバスから取り除く",
+  "canvas.removeShort": "取り除く",
+  "canvas.confirmRemove": "「{title}」をキャンバスから取り除きますか？中のメモなども消えます。",
+  "canvas.errorTooMany": "キャンバスに置けるウィジェットは 50 個までです。いらないものを取り除いてください。",
+  "canvas.errorFailed": "キャンバスを保存できませんでした。時間をおいて再度お試しください。",
 
   // AI チャットの中のウィジェット
   "widget.kindClock": "時計",
@@ -316,6 +328,17 @@ const en: Record<MessageKey, string> = {
   "chat.errorRefused": "The AI couldn't answer this. Try asking in a different way.",
   "chat.errorTooLong": "This conversation is too long. Start over with \"New chat\".",
   "chat.errorFailed": "Couldn't get a reply from the AI. Please try again later.",
+  "chat.place": "Place on canvas",
+  "chat.placing": "Placing…",
+  "chat.placed": "Placed on the canvas",
+
+  "canvas.moveHint": "Drag to move",
+  "canvas.moveLabel": "{title} (move with the arrow keys)",
+  "canvas.remove": "Remove \"{title}\" from the canvas",
+  "canvas.removeShort": "Remove",
+  "canvas.confirmRemove": "Remove \"{title}\" from the canvas? Anything written in it will be lost.",
+  "canvas.errorTooMany": "You can place up to 50 widgets on the canvas. Remove some you no longer need.",
+  "canvas.errorFailed": "Couldn't save the canvas. Please try again later.",
 
   "widget.kindClock": "Clock",
   "widget.kindTimer": "Timer",

@@ -1,0 +1,52 @@
+/* キャンバス。置いたウィジェットは左上からの位置（px）で並べる */
+.canvas {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  background-attachment: local; /* 点の模様もスクロールに合わせて動かす */
+}
+
+.canvas__item {
+  position: absolute;
+  width: 300px;
+}
+
+.canvas__item .widget {
+  box-shadow: var(--shadow-md);
+}
+
+.canvas__handle {
+  cursor: grab;
+  touch-action: none; /* タッチでドラッグしたときに画面ごとスクロールしない */
+  user-select: none;
+}
+
+.canvas__handle:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.canvas__item--dragging {
+  opacity: 0.92;
+}
+
+.canvas__item--dragging .canvas__handle {
+  cursor: grabbing;
+}
+
+/* 保存できなかったときの知らせ（少したつと消える） */
+.canvas__error {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 50;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--c-danger);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid var(--c-danger);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}

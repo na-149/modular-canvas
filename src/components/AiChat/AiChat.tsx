@@ -1,14 +1,24 @@
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import { ChatError, ChatMessage, streamChat, Widget } from "../../api/chat";
+import { ChatError, ChatMessage, streamChat, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import WidgetCard, { describeWidget } from "./Widgets";
+import WidgetCard, { describeWidget, initialWidgetState } from "./Widgets";
 import "./AiChat.css";
 
 interface AiChatProps {
   token: string;
   /** ログインが切れていたとき（ログイン画面へ戻す） */
   onLoginRequired: () => void;
+  /** ウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す */
+  onPlaceWidget: (widget: Widget, state: WidgetState) => Promise<MessageKey | null>;
+}
+
+/** チャットの中のウィジェット。中身（メモの文など）はキャンバスに置くときに一緒に渡す */
+interface ChatWidget {
+  widget: Widget;
+  state: WidgetState;
+  place: "idle" | "placing" | "placed";
+  placeError: MessageKey | null;
 }
 
 /** 画面に出す会話の 1 件。AI の返事にはウィジェットが付くことがある */
@@ -16,7 +26,7 @@ interface Message {
   id: number;
   role: "user" | "assistant";
   content: string;
-  widgets: Widget[];
+  widgets: ChatWidget[];
 }
 
 const ERROR_KEYS: Record<string, MessageKey> = {
@@ -39,7 +49,7 @@ const EXAMPLES: MessageKey[] = ["chat.example1", "chat.example2", "chat.example3
 const toApi = (messages: Message[]): ChatMessage[] =>
   messages.map((m) => ({
     role: m.role,
-    content: [m.content.trim(), ...m.widgets.map(describeWidget)].filter(Boolean).join("\n"),
+    content: [m.content.trim(), ...m.widgets.map((w) => describeWidget(w.widget))].filter(Boolean).join("\n"),
   }));
 
 /**
@@ -47,7 +57,7 @@ const toApi = (messages: Message[]): ChatMessage[] =>
  * 「〇〇を作って」と頼むと、AI が作ったウィジェットがチャットの中に届き、そのまま使える。
  * Esc・「×」・もう一度ボタンを押すと閉じる。会話はこのタブを開いているあいだだけ残る。
  */
-export default function AiChat({ token, onLoginRequired }: AiChatProps) {
+export default function AiChat({ token, onLoginRequired, onPlaceWidget }: AiChatProps) {
   const { t, language } = usePreferences();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -109,7 +119,11 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
         language,
         {
           onText: (chunk) => updateReply((m) => ({ ...m, content: m.content + chunk })),
-          onWidget: (widget) => updateReply((m) => ({ ...m, widgets: [...m.widgets, widget] })),
+          onWidget: (widget) =>
+            updateReply((m) => ({
+              ...m,
+              widgets: [...m.widgets, { widget, state: initialWidgetState(widget), place: "idle", placeError: null }],
+            })),
         },
         controller.signal,
       );
@@ -131,6 +145,20 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     send(draft);
+  };
+
+  /** チャットの中のウィジェットを 1 つ書き換える */
+  const updateWidget = (messageId: number, index: number, change: Partial<ChatWidget>) =>
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, widgets: m.widgets.map((w, i) => (i === index ? { ...w, ...change } : w)) } : m,
+      ),
+    );
+
+  const place = async (messageId: number, index: number, w: ChatWidget) => {
+    updateWidget(messageId, index, { place: "placing", placeError: null });
+    const errorKey = await onPlaceWidget(w.widget, w.state);
+    updateWidget(messageId, index, errorKey ? { place: "idle", placeError: errorKey } : { place: "placed" });
   };
 
   const reset = () => {
@@ -216,7 +244,34 @@ export default function AiChat({ token, onLoginRequired }: AiChatProps) {
                     </div>
                   )}
                   {m.widgets.map((w, j) => (
-                    <WidgetCard key={j} widget={w} />
+                    <div key={j}>
+                      <WidgetCard
+                        widget={w.widget}
+                        state={w.state}
+                        onStateChange={(state) => updateWidget(m.id, j, { state })}
+                      />
+                      <div className="ai-chat__place">
+                        {w.placeError && (
+                          <span className="ai-chat__place-error" role="alert">
+                            {t(w.placeError)}
+                          </span>
+                        )}
+                        {w.place === "placed" ? (
+                          <span className="ai-chat__place-done" role="status">
+                            ✓ {t("chat.placed")}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="widget__btn"
+                            onClick={() => place(m.id, j, w)}
+                            disabled={w.place === "placing"}
+                          >
+                            {w.place === "placing" ? t("chat.placing") : t("chat.place")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               );
