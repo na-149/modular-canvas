@@ -9,9 +9,6 @@
 CREATE DATABASE IF NOT EXISTS canvas_logs
   CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
--- アプリのユーザー（canvas）にもログ用 DB を使えるようにする
-GRANT ALL PRIVILEGES ON canvas_logs.* TO 'canvas'@'%';
-
 USE canvas_logs;
 
 -- ------------------------------------------------------------

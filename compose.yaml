@@ -22,11 +22,14 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@db:3306/canvas
-      LOG_DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@db:3306/canvas_logs
+      # DB_HOST を host.docker.internal にすると、PC に入れた MySQL を使う（README 参照）
+      DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@${DB_HOST:-db}:${DB_PORT:-3306}/canvas
+      LOG_DATABASE_URL: mysql://canvas:${MYSQL_PASSWORD:-canvas}@${DB_HOST:-db}:${DB_PORT:-3306}/canvas_logs
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
       DEBUG: ${DEBUG:-}       # 1 にするとスタックトレース等の詳細ログも出す
       NO_COLOR: ${NO_COLOR:-} # 1 にするとログを色分けしない
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # PC の MySQL へつなぐための名前（Linux でも使えるように）
     volumes:
       - ./server:/app
       - /app/node_modules
@@ -41,7 +44,11 @@ services:
   migrate:
     image: mysql:8.4
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-canvas}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./db/init:/sql:ro
       - ./scripts/db-migrate.sh:/usr/local/bin/db-migrate.sh:ro
@@ -62,11 +69,15 @@ services:
       MYSQL_USER: canvas
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-canvas}
       TZ: Asia/Tokyo # MySQL 自体のログの時刻を日本時間にする（データは UTC で保存）
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_0900_ai_ci
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./db/docker-init:/docker-entrypoint-initdb.d:ro # 初回だけ: canvas にログ用 DB の権限を付ける
+    # 日本語（utf8mb4）を標準にする設定。Windows から直接マウントすると
+    # 「誰でも書き換えられるファイル」として MySQL に無視されるので、configs で権限を付けて置く
+    configs:
+      - source: mysql-utf8mb4
+        target: /etc/mysql/conf.d/utf8mb4.cnf
+        mode: 0444
     healthcheck:
       # 初回の初期化中は TCP で受け付けないので、127.0.0.1 で確かめる
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
@@ -77,3 +88,15 @@ services:
 
 volumes:
   mysql-data:
+
+configs:
+  # Docker の MySQL の設定（/etc/mysql/conf.d/ に置かれる）。
+  # 日本語を正しく扱えるように、サーバーもコマンド（mysql）も utf8mb4 にする
+  mysql-utf8mb4:
+    content: |
+      [mysqld]
+      character-set-server=utf8mb4
+      collation-server=utf8mb4_0900_ai_ci
+
+      [client]
+      default-character-set=utf8mb4

@@ -20,6 +20,26 @@ docker compose up -d --build
   - PC に MySQL を入れている場合の 3306 とぶつからないよう、3307 にしています。変えたいときは `.env` の `MYSQL_PORT` を書き換えます
   - 中身を直接見るとき: `docker compose exec db mysql -ucanvas -pcanvas canvas`
 
+## PC に入れた MySQL を使う（任意）
+
+何も設定しなければ Docker の MySQL を使います。
+PC に MySQL（8.0 以上）を入れていて、そちらにデータを入れたいときは、次の手順で切り替えます。
+
+1. 管理者（root）で準備用の SQL を1回だけ実行します。アプリ用のユーザー `canvas` が作られ、`canvas` と `canvas_logs` の DB だけを使えるようになります。
+   ```sh
+   mysql -uroot -p < db/setup-local-mysql.sql
+   ```
+2. `.env` に次の2行を書きます（`.env.example` の該当行の `#` を外すのでも同じです）。
+   ```
+   DB_HOST=host.docker.internal
+   DB_PORT=3306
+   ```
+3. `docker compose up -d` を実行すると、テーブルとデモユーザーが PC の MySQL に作られます。
+
+- MySQL Workbench などから見るときは、`localhost:3306` に root か `canvas`（パスワード `canvas`）で接続します
+- `canvas` ユーザーは `localhost` からだけログインできます（Docker からの接続も PC の MySQL には `localhost` に見えます）
+- Docker の MySQL に戻すときは、`.env` の2行を消して `docker compose up -d` を実行します
+
 ## ふだんの使い方
 
 | やりたいこと | コマンド |

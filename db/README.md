@@ -38,6 +38,13 @@ docker compose exec db mysql -ucanvas -pcanvas -t canvas_logs -e "SELECT * FROM 
 ```
 
 最初に出る `Using a password on the command line interface can be insecure.` は気にしなくて大丈夫です。
+
+PC に入れた MySQL を使っている場合（README の「PC に入れた MySQL を使う」）は、データは PC の MySQL にあります。
+`docker compose exec db` の代わりに、PC の `mysql` コマンドか MySQL Workbench で `localhost:3306` に接続して、同じ SQL を実行します。
+
+```sh
+mysql -ucanvas -p canvas_logs -e "SELECT * FROM ログイン履歴 LIMIT 20"
+```
 ログイン履歴の元データ（`login_logs`）の日時は UTC（日本時間の 9 時間前）で保存されています。
 
 ## 項目の意味（ログイン履歴）
