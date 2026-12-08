@@ -69,6 +69,8 @@ export interface StreamHandlers {
   onLogs: (logs: ServerLog[]) => void;
   onLog: (log: ServerLog) => void;
   onLogin: (record: LoginRecord) => void;
+  /** アカウントが増えた（一覧を読み直す合図） */
+  onUsersChanged: () => void;
   onStatus: (status: "connecting" | "open" | "closed") => void;
   onAuthError: (err: AdminAuthError) => void;
 }
@@ -88,6 +90,7 @@ export function openAdminStream(token: string, h: StreamHandlers): () => void {
     if (event === "logs") h.onLogs(value);
     else if (event === "log") h.onLog(value);
     else if (event === "login") h.onLogin(value);
+    else if (event === "users") h.onUsersChanged();
   };
 
   const connect = async () => {

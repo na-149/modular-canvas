@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import LoginPage from "./components/LoginPage/LoginPage";
 import HomePage from "./components/HomePage/HomePage";
 import AdminPage from "./components/AdminPage/AdminPage";
+import SignupPage from "./components/SignupPage/SignupPage";
 import { clearSession, loadSession, saveSession, Session } from "./auth/session";
 import type { LoginResponse } from "./api/auth";
 
@@ -30,6 +31,13 @@ export default function App() {
     navigate(from ? safeReturnPath(from) : fallback, { replace: true });
   };
 
+  // アカウントを作ったら、そのままログインした状態でホームへ（タブを閉じるとログアウト）
+  const handleSignup = (res: LoginResponse) => {
+    saveSession(res, false);
+    setSession(res);
+    navigate("/", { replace: true });
+  };
+
   const handleLogout = () => {
     clearSession();
     setSession(null);
@@ -41,6 +49,10 @@ export default function App() {
       <Route
         path="/login"
         element={session ? <Navigate to="/" replace /> : <LoginPage onSuccess={handleLogin} />}
+      />
+      <Route
+        path="/signup"
+        element={session ? <Navigate to="/" replace /> : <SignupPage onSuccess={handleSignup} />}
       />
       <Route
         path="/"

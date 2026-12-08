@@ -16,6 +16,9 @@ docker compose up -d --build
 
 - アプリ: http://localhost:5173 （開発用アカウント: `demo` / `password`）
 - 管理画面: http://localhost:5173/admin （管理アカウント: `admin` / `admin1234`）
+- アカウント作成: http://localhost:5173/signup （ログイン画面の「アカウントを作成」からも開けます）
+  - パスワードは 6 文字以上で、英小文字・英大文字・数字・記号（`@ . , ! ? _ -` など）をそれぞれ1つ以上含める必要があります（半角のみ）
+  - 入力欄の下のメーターで安全度（5 段階）が分かります。条件は画面とサーバーの両方で確かめています（`src/auth/passwordPolicy.ts` と `server/src/passwordPolicy.js` は同じ条件にしてください）
 - API の疎通確認: http://localhost:3000/api/health
 - DB（MySQL 8.4）: `localhost:3307`（ユーザー・パスワード・DB 名はすべて `canvas`。管理者は `root` / `root`）
   - PC に MySQL を入れている場合の 3306 とぶつからないよう、3307 にしています。変えたいときは `.env` の `MYSQL_PORT` を書き換えます

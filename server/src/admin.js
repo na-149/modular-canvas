@@ -7,6 +7,7 @@
  *                              event: logs  … 接続した時点までのサーバーログ（配列）
  *                              event: log   … 新しいサーバーログ 1 件
  *                              event: login … 新しいログイン記録 1 件
+ *                              event: users … アカウントが増えた（一覧を読み直す合図）
  *
  * どれも「Authorization: Bearer <ログイン時のトークン>」が必要で、
  * 呼ばれるたびに DB で role = 'admin' かを確かめる（権限を外せばすぐ使えなくなる）。
@@ -99,6 +100,7 @@ export function adminRouter(jwtSecret) {
     send("logs", recentLogs());
     const offLog = onLog((entry) => send("log", entry));
     const offLogin = onLoginRecorded((row) => send("login", row));
+    const offUsers = onUsersChanged(() => send("users", {}));
     // 途中の機器に「止まった接続」と見なされて切られないよう、定期的に空のコメントを送る
     const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
 
@@ -106,12 +108,25 @@ export function adminRouter(jwtSecret) {
     req.on("close", () => {
       offLog();
       offLogin();
+      offUsers();
       clearInterval(ping);
       log.info(`管理画面のリアルタイム表示を終了しました: ${req.admin.name}`);
     });
   });
 
   return router;
+}
+
+const usersListeners = new Set();
+
+/** アカウントが増えた・変わったときに呼ぶ。管理画面のアカウント一覧が読み直される */
+export function notifyUsersChanged() {
+  for (const fn of usersListeners) fn();
+}
+
+function onUsersChanged(fn) {
+  usersListeners.add(fn);
+  return () => usersListeners.delete(fn);
 }
 
 const DEFAULT_ADMIN_PASSWORD = "admin1234";

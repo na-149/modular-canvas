@@ -1,4 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { AuthError, login, LoginResponse } from "../../api/auth";
 import "./LoginPage.css";
 
@@ -211,6 +212,10 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
             </button>
           </form>
 
+          <p className="login__switch">
+            アカウントをお持ちでない方は <Link to="/signup">アカウントを作成</Link>
+          </p>
+
           {TEST_ACCOUNTS.length > 0 && (
             <div className="login__demo">
               <div className="login__demo-buttons">
@@ -244,7 +249,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
 }
 
 /** 広い画面で左側に出す、キャンバス上のモジュールを模した装飾 */
-function Showcase({ appName }: { appName: string }) {
+export function Showcase({ appName }: { appName: string }) {
   return (
     <aside className="showcase" aria-hidden="true">
       <div className="showcase__brand">
@@ -304,7 +309,7 @@ const iconProps = {
 };
 
 /** 目のマーク（パスワードを表示する） */
-function EyeIcon() {
+export function EyeIcon() {
   return (
     <svg {...iconProps}>
       <path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" />
@@ -314,7 +319,7 @@ function EyeIcon() {
 }
 
 /** 斜線入りの目のマーク（パスワードを隠す） */
-function EyeOffIcon() {
+export function EyeOffIcon() {
   return (
     <svg {...iconProps}>
       {/* 斜線のまわりを切り抜いて、目と重なる部分にすき間を作る（背景色に依存しない） */}
