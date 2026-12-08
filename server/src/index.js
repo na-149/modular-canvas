@@ -1,7 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { checkDatabases, logPool, pool } from "./db.js";
+import { checkDatabases, DB_TIMEOUT_MS, logPool, pool } from "./db.js";
 import { log, requestLogger } from "./logger.js";
 import { recordLogin } from "./loginLog.js";
 
@@ -38,11 +38,14 @@ app.post("/api/auth/login", async (req, res) => {
 
   const id = identifier.trim().toLowerCase();
   try {
-    const [rows] = await pool.execute(
-      `SELECT id, name, email, password_hash
-         FROM users
-        WHERE lower(username) = ? OR lower(email) = ?
-        LIMIT 1`,
+    const [rows] = await pool.query(
+      {
+        sql: `SELECT id, name, email, password_hash
+                FROM users
+               WHERE lower(username) = ? OR lower(email) = ?
+               LIMIT 1`,
+        timeout: DB_TIMEOUT_MS,
+      },
       [id, id],
     );
     const user = rows[0];

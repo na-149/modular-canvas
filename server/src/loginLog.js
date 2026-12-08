@@ -1,4 +1,4 @@
-import { logPool } from "./db.js";
+import { DB_TIMEOUT_MS, logPool } from "./db.js";
 import { log } from "./logger.js";
 import { parseUserAgent } from "./userAgent.js";
 
@@ -33,10 +33,13 @@ export function recordLogin(req, { success, identifier = null, user = null, fail
   else log.warn(`ログイン失敗: ${who} ${REASON_TEXT[failureReason] ?? failureReason} ${from}`);
 
   logPool
-    .execute(
-      `INSERT INTO login_logs
-         (success, identifier, user_id, user_name, failure_reason, ip, user_agent, browser, os)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    .query(
+      {
+        sql: `INSERT INTO login_logs
+                (success, identifier, user_id, user_name, failure_reason, ip, user_agent, browser, os)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        timeout: DB_TIMEOUT_MS,
+      },
       [
         success,
         identifier?.slice(0, 255) ?? null,

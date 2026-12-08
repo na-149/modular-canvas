@@ -1,7 +1,15 @@
 import mysql from "mysql2/promise";
 import { log } from "./logger.js";
 
+// SQL は query で送る（値は ? に入れれば mysql2 がエスケープする）。
+// execute（プリペアドステートメント）は、PC に入れた古めの MySQL 8.0（8.0.23 で確認）だと
+// 応答が返らず止まることがあるので使わない。
+
+/** DB が応答しないときに打ち切るまでの時間（ログイン画面が読み込み中のまま止まらないように） */
+export const DB_TIMEOUT_MS = 10_000;
+
 const options = {
+  connectTimeout: DB_TIMEOUT_MS,
   connectionLimit: 10,
   enableKeepAlive: true,
   charset: "utf8mb4",
