@@ -1,7 +1,9 @@
 -- ============================================================
 -- PC に入れた MySQL を使うための準備（最初の1回だけ、管理者 root で実行する）
 --
---   mysql -uroot -p < db\setup-local-mysql.sql
+--   mysql -uroot -p --default-character-set=utf8mb4 < db\setup-local-mysql.sql
+--   PowerShell の場合:
+--   cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < db\setup-local-mysql.sql"
 --
 -- アプリ用のユーザー canvas を作り、canvas と canvas_logs の 2 つの DB だけを使えるようにする。
 -- Docker からの接続は PC の MySQL には localhost からに見えるので、'canvas'@'localhost' で作る

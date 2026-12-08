@@ -27,7 +27,11 @@ PC に MySQL（8.0 以上）を入れていて、そちらにデータを入れ�
 
 1. 管理者（root）で準備用の SQL を1回だけ実行します。アプリ用のユーザー `canvas` が作られ、`canvas` と `canvas_logs` の DB だけを使えるようになります。
    ```sh
-   mysql -uroot -p < db/setup-local-mysql.sql
+   # コマンドプロンプト / Mac・Linux のターミナル
+   mysql -uroot -p --default-character-set=utf8mb4 < db/setup-local-mysql.sql
+
+   # PowerShell（< が使えないので cmd に任せる）
+   cmd /c "mysql -uroot -p --default-character-set=utf8mb4 < db\setup-local-mysql.sql"
    ```
 2. `.env` に次の2行を書きます（`.env.example` の該当行の `#` を外すのでも同じです）。
    ```
