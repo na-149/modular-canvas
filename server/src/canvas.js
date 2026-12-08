@@ -6,8 +6,13 @@
  *   PATCH  /api/canvas/widgets/:id   動かす・中身を保存する { x?, y?, front?, state? }（front: true で一番手前へ）
  *   DELETE /api/canvas/widgets/:id   取り除く
  *
+ *   GET    /api/canvas/favorites     お気に入りに登録したウィジェット（新しい順）
+ *   POST   /api/canvas/favorites     登録する { widget, state? }（同じウィジェットはもう一度登録しても 1 つのまま）
+ *   DELETE /api/canvas/favorites/:id 登録を外す
+ *
  * どれも「Authorization: Bearer <ログイン時のトークン>」が必要。自分のウィジェットにしか触れない。
  */
+import { createHash } from "node:crypto";
 import express from "express";
 import jwt from "jsonwebtoken";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
@@ -18,6 +23,23 @@ import { normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
 const MAX_WIDGETS = 50;
 /** 位置の上限（px）。キャンバスの外へ飛んでいかないように */
 const MAX_POSITION = 20000;
+/** 1 人が登録できるお気に入りの数 */
+const MAX_FAVORITES = 100;
+
+/** キーの順番をそろえた JSON（同じウィジェットなら同じ文字列になる） */
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .filter((k) => value[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+const widgetKey = (widget) => createHash("sha256").update(stableJson(widget)).digest("hex");
 
 const query = (sql, params) => pool.query({ sql, timeout: DB_TIMEOUT_MS }, params);
 
@@ -35,6 +57,8 @@ const toClient = (row) => ({
   y: row.y,
   z: row.z,
 });
+
+const toFavorite = (row) => ({ id: String(row.id), widget: parseJson(row.widget), state: parseJson(row.state) });
 
 export function canvasRouter(jwtSecret) {
   const router = express.Router();
@@ -143,6 +167,69 @@ export function canvasRouter(jwtSecret) {
       const [result] = await query("DELETE FROM canvas_widgets WHERE id = ? AND user_id = ?", [id, req.userId]);
       if (result.affectedRows === 0) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
       log.info(`キャンバスからウィジェットを取り除きました: ユーザー番号 ${req.userId}`);
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get("/favorites", async (req, res, next) => {
+    try {
+      const [rows] = await query(
+        "SELECT id, widget, state FROM widget_favorites WHERE user_id = ? ORDER BY created_at DESC, id DESC",
+        [req.userId],
+      );
+      res.json({ favorites: rows.map(toFavorite) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/favorites", async (req, res, next) => {
+    const widget = normalizeClientWidget(req.body?.widget);
+    if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
+    const state = req.body.state == null ? null : normalizeWidgetState(widget.kind, req.body.state);
+    if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
+    const key = widgetKey(widget);
+
+    try {
+      // もう登録してあれば、それを返す
+      const [[existing]] = await query("SELECT id, widget, state FROM widget_favorites WHERE user_id = ? AND widget_key = ?", [
+        req.userId,
+        key,
+      ]);
+      if (existing) return res.json({ favorite: toFavorite(existing) });
+
+      const [[{ count }]] = await query("SELECT COUNT(*) AS count FROM widget_favorites WHERE user_id = ?", [req.userId]);
+      if (count >= MAX_FAVORITES) {
+        return res.status(409).json({ code: "too_many_favorites", message: `お気に入りは ${MAX_FAVORITES} 個までです` });
+      }
+      const [result] = await query("INSERT INTO widget_favorites (user_id, widget, state, widget_key) VALUES (?, ?, ?, ?)", [
+        req.userId,
+        JSON.stringify(widget),
+        state === null ? null : JSON.stringify(state),
+        key,
+      ]);
+      log.info(`ウィジェットをお気に入りに登録しました: ユーザー番号 ${req.userId}（${widget.kind}「${widget.title}」）`);
+      res.status(201).json({ favorite: { id: String(result.insertId), widget, state } });
+    } catch (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        // 同時に 2 回押された
+        const [[row]] = await query("SELECT id, widget, state FROM widget_favorites WHERE user_id = ? AND widget_key = ?", [req.userId, key]);
+        if (row) return res.json({ favorite: toFavorite(row) });
+      }
+      if (err.code === "ER_NO_REFERENCED_ROW_2") return res.status(401).json({ code: "login_required", message: "ログインし直してください" });
+      next(err);
+    }
+  });
+
+  router.delete("/favorites/:id", async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id)) return res.status(404).json({ code: "not_found", message: "お気に入りが見つかりません" });
+    try {
+      const [result] = await query("DELETE FROM widget_favorites WHERE id = ? AND user_id = ?", [id, req.userId]);
+      if (result.affectedRows === 0) return res.status(404).json({ code: "not_found", message: "お気に入りが見つかりません" });
+      log.info(`お気に入りの登録を外しました: ユーザー番号 ${req.userId}`);
       res.status(204).end();
     } catch (err) {
       next(err);

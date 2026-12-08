@@ -12,7 +12,7 @@ export interface PlacedWidget {
   z: number;
 }
 
-/** code の例: login_required / too_many_widgets / invalid_widget / invalid_state / not_found / failed / network */
+/** code の例: login_required / too_many_widgets / too_many_favorites / invalid_widget / invalid_state / not_found / failed / network */
 export class CanvasError extends Error {
   constructor(
     public readonly code: string,
@@ -57,3 +57,21 @@ export const updateWidget = (
 ) => call<{ widget: PlacedWidget }>(token, "PATCH", `/widgets/${id}`, change).then((r) => r.widget);
 
 export const removeWidget = (token: string, id: string) => call<void>(token, "DELETE", `/widgets/${id}`);
+
+/* ---------- お気に入り ---------- */
+
+export interface FavoriteWidget {
+  id: string;
+  widget: Widget;
+  /** 登録したときの中身（メモの文など） */
+  state: WidgetState;
+}
+
+export const listFavorites = (token: string) =>
+  call<{ favorites: FavoriteWidget[] }>(token, "GET", "/favorites").then((r) => r.favorites);
+
+/** 同じウィジェットがもう登録してあれば、それが返る */
+export const addFavorite = (token: string, widget: Widget, state: WidgetState) =>
+  call<{ favorite: FavoriteWidget }>(token, "POST", "/favorites", { widget, state: state ?? undefined }).then((r) => r.favorite);
+
+export const removeFavorite = (token: string, id: string) => call<void>(token, "DELETE", `/favorites/${id}`);
