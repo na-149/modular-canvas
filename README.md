@@ -100,7 +100,7 @@ PC に MySQL（8.0 以上）を入れていて、そちらにデータを入れ�
 使うには Gemini API のキーが必要です。
 
 1. [Google AI Studio](https://aistudio.google.com/apikey) でキーを作る
-2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.8-flash`）
+2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.8-flash`。混み合っているときは自動で `gemini-3.7-flash` → `gemini-3.5-flash` の順に切り替えます）
 3. `docker compose up -d` でバックエンドを作り直す（`restart` では .env の変更が反映されません）
 
 キーがないあいだは、送ると「AI チャットはまだ使えるようになっていません」と表示されます。使いすぎを防ぐため、1 人が送れるのは 1 分間に 10 回まで、1 回の文は 4000 文字まで、会話は 40 件までです。

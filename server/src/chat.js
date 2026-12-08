@@ -18,6 +18,15 @@ import { ApiError, GoogleGenAI } from "@google/genai";
 import { log } from "./logger.js";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/**
+ * MODEL が混み合っている（503）・使える量を超えた（429）ときに、順に試すモデル。
+ * 新しいモデルほど混みやすいので、少し前のモデルに逃がす。
+ */
+const FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash"];
+const MODELS = [MODEL, ...FALLBACK_MODELS.filter((m) => m !== MODEL)];
+
+/** 次のモデルで試し直す価値のあるエラーか */
+const shouldTryNextModel = (err) => err instanceof ApiError && (err.status === 503 || err.status === 429);
 /** 一度に送れる会話の長さ（費用と悪用の対策） */
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 4000;
@@ -129,14 +138,26 @@ export function chatRouter(jwtSecret) {
     };
 
     try {
-      const stream = await client.models.generateContentStream({
-        model: MODEL,
-        contents,
-        config: {
-          systemInstruction: `${SYSTEM_PROMPT}\n${LANGUAGE_NOTE[language]}`,
-          abortSignal: controller.signal,
-        },
-      });
+      // 返事を書き始める前のエラーなら、次のモデルで試し直す
+      let stream;
+      let model;
+      for (const [i, candidate] of MODELS.entries()) {
+        try {
+          model = candidate;
+          stream = await client.models.generateContentStream({
+            model,
+            contents,
+            config: {
+              systemInstruction: `${SYSTEM_PROMPT}\n${LANGUAGE_NOTE[language]}`,
+              abortSignal: controller.signal,
+            },
+          });
+          break;
+        } catch (err) {
+          if (i === MODELS.length - 1 || !shouldTryNextModel(err) || controller.signal.aborted) throw err;
+          log.warn(`AI チャット: ${model} が混み合っているため ${MODELS[i + 1]} で試します（${err.status}）`);
+        }
+      }
 
       let finishReason;
       let blocked = false;
@@ -157,7 +178,7 @@ export function chatRouter(jwtSecret) {
       else if (finishReason === "MAX_TOKENS") send({ type: "error", code: "ai_too_long" });
       else send({ type: "done" });
       log.info(
-        `AI チャット: ${req.username}（入力 ${usage?.promptTokenCount ?? "?"} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン）`,
+        `AI チャット: ${req.username}（${model}、入力 ${usage?.promptTokenCount ?? "?"} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン）`,
       );
     } catch (err) {
       if (controller.signal.aborted || res.destroyed) return; // 利用者が止めた
