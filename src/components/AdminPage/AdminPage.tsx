@@ -95,6 +95,10 @@ export default function AdminPage({ token, user, onLogout }: AdminPageProps) {
         clearTimeout(usersTimer);
         usersTimer = setTimeout(reloadUsers, 500);
       },
+      onUsersChanged: () => {
+        reloadUsers();
+        bump("users");
+      },
       onAuthError: (err) => setAuthError(err.message),
     });
     return () => {

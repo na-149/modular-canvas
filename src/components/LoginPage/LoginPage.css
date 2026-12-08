@@ -447,6 +447,30 @@
   border-radius: 4px;
 }
 
+/* サインイン ⇔ アカウント作成 の切り替えリンク */
+.login__switch {
+  margin: 20px 0 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.login__switch a {
+  font-weight: 600;
+  color: var(--c-brand);
+  text-decoration: none;
+}
+
+.login__switch a:hover {
+  text-decoration: underline;
+}
+
+.login__switch a:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* ---------- Small screens ---------- */
 @media (max-width: 420px) {
   .login__main {

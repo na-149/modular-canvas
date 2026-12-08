@@ -4,7 +4,8 @@ import jwt from "jsonwebtoken";
 import { checkDatabases, DB_TIMEOUT_MS, logPool, pool } from "./db.js";
 import { log, requestLogger } from "./logger.js";
 import { recordLogin } from "./loginLog.js";
-import { adminRouter, syncAdminPassword } from "./admin.js";
+import { adminRouter, notifyUsersChanged, syncAdminPassword } from "./admin.js";
+import { signupProblem } from "./passwordPolicy.js";
 import { accessLogger } from "./accessLog.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -71,6 +72,60 @@ app.post("/api/auth/login", async (req, res) => {
   } catch (err) {
     log.error("ログイン処理中にエラーが発生しました", err);
     recordLogin(req, { success: false, identifier: id, failureReason: "server_error" });
+    res.status(500).json({ message: "サーバーエラー" });
+  }
+});
+
+// アカウント作成。作ったらそのままログインした状態にする（レスポンスはログインと同じ形）
+app.post("/api/auth/signup", async (req, res) => {
+  const body = req.body ?? {};
+  const problem = signupProblem(body);
+  if (problem) {
+    log.warn(`アカウント作成を受け付けませんでした: ${problem.message}`);
+    return res.status(400).json(problem);
+  }
+
+  const username = body.username;
+  const name = body.name.trim();
+  const email = body.email.trim().toLowerCase();
+  try {
+    // 大文字・小文字の違いだけのユーザー名やメールアドレスも重複として扱う
+    const [dups] = await pool.query(
+      {
+        sql: `SELECT lower(username) = lower(?) AS sameUsername, lower(email) = ? AS sameEmail
+                FROM users
+               WHERE lower(username) = lower(?) OR lower(email) = ?`,
+        timeout: DB_TIMEOUT_MS,
+      },
+      [username, email, username, email],
+    );
+    if (dups.some((d) => d.sameUsername)) {
+      return res.status(409).json({ field: "username", message: "このユーザー名はすでに使われています" });
+    }
+    if (dups.some((d) => d.sameEmail)) {
+      return res.status(409).json({ field: "email", message: "このメールアドレスはすでに登録されています" });
+    }
+
+    const [result] = await pool.query(
+      {
+        sql: "INSERT INTO users (username, email, name, role, password_hash) VALUES (?, ?, ?, 'user', ?)",
+        timeout: DB_TIMEOUT_MS,
+      },
+      [username, email, name, await bcrypt.hash(body.password, 10)],
+    );
+    const user = { id: result.insertId, name, email, role: "user" };
+    log.info(`アカウントを作成しました: ${username}（${name}）`);
+    notifyUsersChanged();
+    res.locals.userId = user.id;
+
+    const token = jwt.sign({ sub: String(user.id) }, JWT_SECRET, { expiresIn: "1h" });
+    res.status(201).json({ token, user: { ...user, id: String(user.id) } });
+  } catch (err) {
+    // 同時に同じ名前で作られたとき（上の確認と登録の間に割り込まれた）
+    if (err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ field: "username", message: "このユーザー名かメールアドレスはすでに使われています" });
+    }
+    log.error("アカウント作成中にエラーが発生しました", err);
     res.status(500).json({ message: "サーバーエラー" });
   }
 });

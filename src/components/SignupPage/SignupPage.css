@@ -1,0 +1,15 @@
+/* ログイン画面（LoginPage.css）の部品を使い、足りないものだけここに書く */
+
+.signup__note {
+  color: var(--c-text-muted);
+}
+
+.signup__match {
+  color: #16a34a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .signup__match {
+    color: #4ade80;
+  }
+}
