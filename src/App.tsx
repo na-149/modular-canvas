@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import LoginPage from "./components/LoginPage/LoginPage";
 import HomePage from "./components/HomePage/HomePage";
+import AdminPage from "./components/AdminPage/AdminPage";
 import { clearSession, loadSession, saveSession, Session } from "./auth/session";
 import type { LoginResponse } from "./api/auth";
 
@@ -22,8 +23,11 @@ export default function App() {
   const handleLogin = (res: LoginResponse, remember: boolean) => {
     saveSession(res, remember);
     setSession(res);
-    // 同じタブで遷移。replace なので「戻る」でログイン画面には戻らない
-    navigate(safeReturnPath((location.state as LoginState)?.from), { replace: true });
+    // 同じタブで遷移。replace なので「戻る」でログイン画面には戻らない。
+    // 戻り先がなければ、管理者は管理画面へ
+    const from = (location.state as LoginState)?.from;
+    const fallback = res.user.role === "admin" ? "/admin" : "/";
+    navigate(from ? safeReturnPath(from) : fallback, { replace: true });
   };
 
   const handleLogout = () => {
@@ -49,6 +53,19 @@ export default function App() {
               replace
               state={{ from: location.pathname + location.search } satisfies LoginState}
             />
+          )
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          !session ? (
+            <Navigate to="/login" replace state={{ from: "/admin" } satisfies LoginState} />
+          ) : session.user.role === "admin" ? (
+            <AdminPage token={session.token} user={session.user} onLogout={handleLogout} />
+          ) : (
+            // 管理者でなければホームへ（API 側でも毎回権限を確かめている）
+            <Navigate to="/" replace />
           )
         }
       />

@@ -11,10 +11,15 @@ interface LoginPageProps {
 type FieldErrors = Partial<Record<"identifier" | "password", string>>;
 
 /**
- * 開発用テストアカウント（db/init/01_schema.sql のデモユーザー）。
+ * 開発用テストアカウント（db/init/01_schema.sql のデモユーザーと 03_admin.sql の管理者）。
  * 本番ビルドでは import.meta.env.DEV が false に置き換わり、値ごと取り除かれる。
  */
-const TEST_ACCOUNT = import.meta.env.DEV ? { identifier: "demo", password: "password" } : null;
+const TEST_ACCOUNTS = import.meta.env.DEV
+  ? [
+      { label: "テストアカウント", identifier: "demo", password: "password" },
+      { label: "管理者", identifier: "admin", password: "admin1234" },
+    ]
+  : [];
 
 export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: LoginPageProps) {
   const uid = useId();
@@ -70,10 +75,9 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
   };
 
   // テストアカウントを入力欄に入れ、すぐ Enter / クリックでサインインできるようにする
-  const fillTestAccount = () => {
-    if (!TEST_ACCOUNT) return;
-    setIdentifier(TEST_ACCOUNT.identifier);
-    setPassword(TEST_ACCOUNT.password);
+  const fillTestAccount = (account: (typeof TEST_ACCOUNTS)[number]) => {
+    setIdentifier(account.identifier);
+    setPassword(account.password);
     setFieldErrors({});
     setFormError(null);
     submitRef.current?.focus();
@@ -207,19 +211,29 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
             </button>
           </form>
 
-          {TEST_ACCOUNT && (
+          {TEST_ACCOUNTS.length > 0 && (
             <div className="login__demo">
-              <button
-                type="button"
-                className="login__demo-fill"
-                onClick={fillTestAccount}
-                disabled={submitting}
-              >
-                テストアカウントを自動入力
-              </button>
+              <div className="login__demo-buttons">
+                {TEST_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.identifier}
+                    type="button"
+                    className="login__demo-fill"
+                    onClick={() => fillTestAccount(account)}
+                    disabled={submitting}
+                  >
+                    {account.label}を自動入力
+                  </button>
+                ))}
+              </div>
               <p className="login__demo-note">
-                開発環境のみ表示 · <code>{TEST_ACCOUNT.identifier}</code> /{" "}
-                <code>{TEST_ACCOUNT.password}</code>
+                開発環境のみ表示 ·{" "}
+                {TEST_ACCOUNTS.map((account, i) => (
+                  <span key={account.identifier}>
+                    {i > 0 && "、"}
+                    <code>{account.identifier}</code> / <code>{account.password}</code>
+                  </span>
+                ))}
               </p>
             </div>
           )}
