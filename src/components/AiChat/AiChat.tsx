@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ChatError, ChatMessage, streamChat, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
 import WidgetCard, { describeWidget, initialWidgetState } from "./Widgets";
 import "./AiChat.css";
 
@@ -20,8 +21,6 @@ interface AiChatProps {
 interface ChatWidget {
   widget: Widget;
   state: WidgetState;
-  place: "idle" | "placing" | "placed";
-  placeError: MessageKey | null;
 }
 
 /** 画面に出す会話の 1 件。AI の返事にはウィジェットが付くことがある */
@@ -124,7 +123,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
           onWidget: (widget) =>
             updateReply((m) => ({
               ...m,
-              widgets: [...m.widgets, { widget, state: initialWidgetState(widget), place: "idle", placeError: null }],
+              widgets: [...m.widgets, { widget, state: initialWidgetState(widget) }],
             })),
         },
         controller.signal,
@@ -156,12 +155,6 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
         m.id === messageId ? { ...m, widgets: m.widgets.map((w, i) => (i === index ? { ...w, ...change } : w)) } : m,
       ),
     );
-
-  const place = async (messageId: number, index: number, w: ChatWidget) => {
-    updateWidget(messageId, index, { place: "placing", placeError: null });
-    const errorKey = await onPlaceWidget(w.widget, w.state);
-    updateWidget(messageId, index, errorKey ? { place: "idle", placeError: errorKey } : { place: "placed" });
-  };
 
   const reset = () => {
     abortRef.current?.abort();
@@ -253,27 +246,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
                         onStateChange={(state) => updateWidget(m.id, j, { state })}
                         onWidgetChange={(widget) => updateWidget(m.id, j, { widget })}
                       />
-                      <div className="ai-chat__place">
-                        {w.placeError && (
-                          <span className="ai-chat__place-error" role="alert">
-                            {t(w.placeError)}
-                          </span>
-                        )}
-                        {w.place === "placed" ? (
-                          <span className="ai-chat__place-done" role="status">
-                            ✓ {t("chat.placed")}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="widget__btn"
-                            onClick={() => place(m.id, j, w)}
-                            disabled={w.place === "placing"}
-                          >
-                            {w.place === "placing" ? t("chat.placing") : t("chat.place")}
-                          </button>
-                        )}
-                      </div>
+                      <ChatPlaceButton widget={w.widget} state={w.state} onPlaceWidget={onPlaceWidget} />
                     </div>
                   ))}
                 </div>
@@ -355,3 +328,25 @@ function StopIcon() {
     </svg>
   );
 }
+
+/**
+ * チャットのウィジェットの下の「キャンバスに置く」。押した回数だけ置く（そのときの中身・設定で置く）。
+ */
+function ChatPlaceButton({ widget, state, onPlaceWidget }: { widget: Widget; state: WidgetState } & Pick<AiChatProps, "onPlaceWidget">) {
+  const { t } = usePreferences();
+  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(widget, state));
+  return (
+    <div className="ai-chat__place">
+      {error && (
+        <span className="ai-chat__place-error" role="alert">
+          {t(error)}
+        </span>
+      )}
+      <PlaceStatus placed={placed} pending={pending} />
+      <button type="button" className="widget__btn" onClick={place}>
+        {t("chat.place")}
+      </button>
+    </div>
+  );
+}
+

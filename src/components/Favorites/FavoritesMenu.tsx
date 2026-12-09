@@ -6,6 +6,7 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
 import { StarIcon, useFavorites } from "./favorites";
 import { KIND_LABEL } from "../AiChat/Widgets";
 import "./FavoritesMenu.css";
+import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
 
 interface FavoritesMenuProps {
   open: boolean;
@@ -97,24 +98,8 @@ export default function FavoritesMenu({ open, onOpenChange, onPlaceWidget }: Fav
 function FavoriteRow({ favorite, onPlaceWidget }: { favorite: FavoriteWidget } & Pick<FavoritesMenuProps, "onPlaceWidget">) {
   const { t } = usePreferences();
   const { remove } = useFavorites();
-  const [status, setStatus] = useState<"idle" | "placing" | "placed">("idle");
-  const [error, setError] = useState<MessageKey | null>(null);
   const { widget } = favorite;
-
-  // 「置きました」は少したったら元に戻す（同じものを何度でも置けるように）
-  useEffect(() => {
-    if (status !== "placed") return;
-    const id = setTimeout(() => setStatus("idle"), 2000);
-    return () => clearTimeout(id);
-  }, [status]);
-
-  const place = async () => {
-    setStatus("placing");
-    setError(null);
-    const errorKey = await onPlaceWidget(widget, favorite.state);
-    setStatus(errorKey ? "idle" : "placed");
-    setError(errorKey);
-  };
+  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(widget, favorite.state));
 
   return (
     <li className="favorites__item">
@@ -135,14 +120,14 @@ function FavoriteRow({ favorite, onPlaceWidget }: { favorite: FavoriteWidget } &
         >
           {t("favorites.unregister")}
         </button>
+        <PlaceStatus placed={placed} pending={pending} />
         <button
           type="button"
           className="widget__btn widget__btn--primary"
           onClick={place}
-          disabled={status === "placing"}
           aria-label={t("favorites.placeLabel", { title: widget.title })}
         >
-          {status === "placed" ? `✓ ${t("favorites.placedShort")}` : status === "placing" ? t("chat.placing") : t("chat.place")}
+          {t("chat.place")}
         </button>
       </div>
     </li>

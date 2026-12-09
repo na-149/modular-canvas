@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
 
 interface AdminWidgetsMenuProps {
   open: boolean;
@@ -123,23 +124,8 @@ export default function AdminWidgetsMenu({ open, onOpenChange, onPlaceWidget }: 
 
 function PresetRow({ preset, onPlaceWidget }: { preset: Preset } & Pick<AdminWidgetsMenuProps, "onPlaceWidget">) {
   const { t } = usePreferences();
-  const [status, setStatus] = useState<"idle" | "placing" | "placed">("idle");
-  const [error, setError] = useState<MessageKey | null>(null);
   const title = t(preset.titleKey);
-
-  useEffect(() => {
-    if (status !== "placed") return;
-    const id = setTimeout(() => setStatus("idle"), 2000);
-    return () => clearTimeout(id);
-  }, [status]);
-
-  const place = async () => {
-    setStatus("placing");
-    setError(null);
-    const errorKey = await onPlaceWidget(preset.widget(title), null);
-    setStatus(errorKey ? "idle" : "placed");
-    setError(errorKey);
-  };
+  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(preset.widget(title), null));
 
   return (
     <li className="favorites__item">
@@ -153,14 +139,14 @@ function PresetRow({ preset, onPlaceWidget }: { preset: Preset } & Pick<AdminWid
         </p>
       )}
       <div className="favorites__actions">
+        <PlaceStatus placed={placed} pending={pending} />
         <button
           type="button"
           className="widget__btn widget__btn--primary"
           onClick={place}
-          disabled={status === "placing"}
           aria-label={t("favorites.placeLabel", { title })}
         >
-          {status === "placed" ? `✓ ${t("favorites.placedShort")}` : status === "placing" ? t("chat.placing") : t("chat.place")}
+          {t("chat.place")}
         </button>
       </div>
     </li>

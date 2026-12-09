@@ -154,7 +154,7 @@ const ja = {
   "chat.errorFailed": "AI から返事をもらえませんでした。時間をおいて再度お試しください。",
   "chat.place": "キャンバスに置く",
   "chat.placing": "置いています…",
-  "chat.placed": "キャンバスに置きました",
+  "chat.placedCount": "{count} 個置きました",
 
   // サイト管理ウィジェット（管理者だけ）
   "widget.kindAdminLogs": "ログ",
@@ -197,7 +197,6 @@ const ja = {
   "favorites.unregister": "登録を外す",
   "favorites.confirmRemove": "「{title}」をお気に入りから外しますか？",
   "favorites.placeLabel": "「{title}」をキャンバスに置く",
-  "favorites.placedShort": "置きました",
   "favorites.errorTooMany": "お気に入りに登録できるのは 100 個までです。いらないものを外してください。",
   "favorites.errorFailed": "お気に入りを保存できませんでした。時間をおいて再度お試しください。",
 
@@ -409,7 +408,7 @@ const en: Record<MessageKey, string> = {
   "chat.errorFailed": "Couldn't get a reply from the AI. Please try again later.",
   "chat.place": "Place on canvas",
   "chat.placing": "Placing…",
-  "chat.placed": "Placed on the canvas",
+  "chat.placedCount": "Placed {count}",
 
   "widget.kindAdminLogs": "Logs",
   "widget.kindAdminLogins": "Logins",
@@ -450,7 +449,6 @@ const en: Record<MessageKey, string> = {
   "favorites.unregister": "Remove",
   "favorites.confirmRemove": "Remove \"{title}\" from favorites?",
   "favorites.placeLabel": "Place \"{title}\" on the canvas",
-  "favorites.placedShort": "Placed",
   "favorites.errorTooMany": "You can have up to 100 favorites. Remove some you no longer need.",
   "favorites.errorFailed": "Couldn't save your favorites. Please try again later.",
 
