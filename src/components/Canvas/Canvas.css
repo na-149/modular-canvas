@@ -55,3 +55,113 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
 }
+
+/* ゴミ箱の上にいるとき（離すと削除される） */
+.canvas__item--trash {
+  opacity: 0.55;
+}
+
+.canvas__item--trash .widget {
+  outline: 2px solid var(--c-danger);
+  outline-offset: 2px;
+}
+
+/* 削除したあとの「元に戻す」 */
+.canvas__toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 16px;
+  font-size: 13px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+}
+
+.canvas__toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas__toast-btn {
+  flex: none;
+  padding: 4px 8px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--c-brand);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.canvas__toast-btn:hover {
+  background: var(--c-brand-soft);
+}
+
+.canvas__toast-btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+/* 上部バーのゴミ箱 */
+.trash {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  border: 1px dashed transparent;
+  border-radius: var(--radius-md);
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.trash svg {
+  flex: none;
+}
+
+/* ウィジェットを動かしているあいだ：ここに捨てられることを少し強調する */
+.trash--ready {
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+  border-color: var(--c-danger);
+}
+
+/* ゴミ箱の上にいるとき：離すと削除される */
+.trash--over {
+  color: var(--c-surface);
+  background: var(--c-danger);
+  border-style: solid;
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trash {
+    transition: none;
+  }
+
+  .trash--over {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .trash__label {
+    display: none;
+  }
+}

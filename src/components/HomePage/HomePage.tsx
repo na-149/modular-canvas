@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
@@ -6,6 +6,7 @@ import SettingsMenu from "../Settings/SettingsMenu";
 import AiChat from "../AiChat/AiChat";
 import Canvas from "../Canvas/Canvas";
 import { useCanvas } from "../Canvas/useCanvas";
+import Trash from "../Canvas/Trash";
 import FavoritesMenu from "../Favorites/FavoritesMenu";
 import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import AdminWidgetsMenu from "../AdminWidgets/AdminWidgetsMenu";
@@ -24,6 +25,7 @@ interface HomePageProps {
  * バーの右側に AI チャットとお気に入りを開くボタン、右端に設定の歯車マークを置く。
  * 管理者には「管理ウィジェット」ボタンも出す。
  * AI チャット・お気に入り・管理ウィジェットのパネルは同じ場所に開くので、どれか 1 つだけを開く。
+ * バーの真ん中にはゴミ箱を置く。キャンバスのウィジェットをドラッグしているあいだは強調して、ここに捨てられることを知らせる。
  */
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
@@ -31,6 +33,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   const favorites = useFavoritesState(token, onLogout);
   const [panel, setPanel] = useState<"chat" | "favorites" | "admin" | null>(null);
   const panelSetter = (name: "chat" | "favorites" | "admin") => (open: boolean) => setPanel(open ? name : null);
+  const trashRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState({ dragging: false, overTrash: false });
 
   return (
     <SessionTokenProvider token={token}>
@@ -41,6 +45,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
               <span className="brand-mark" aria-hidden="true" />
               Modular Canvas
             </div>
+            <Trash trashRef={trashRef} dragging={drag.dragging} over={drag.overTrash} />
             <div className="home__user">
               <AiChat
                 token={token}
@@ -79,7 +84,21 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             onStateChange={canvas.changeState}
             onWidgetChange={canvas.changeWidget}
             onRemove={canvas.remove}
+            trashRef={trashRef}
+            onDragStateChange={setDrag}
           />
+
+          {canvas.removed && (
+            <div className="canvas__toast" role="status">
+              <span className="canvas__toast-text">{t("canvas.removed", { title: canvas.removed.widget.title })}</span>
+              <button type="button" className="canvas__toast-btn" onClick={canvas.undoRemove}>
+                {t("canvas.undo")}
+              </button>
+              <button type="button" className="widget__icon-btn" onClick={canvas.dismissUndo} aria-label={t("common.close")}>
+                ×
+              </button>
+            </div>
+          )}
         </div>
       </FavoritesProvider>
     </SessionTokenProvider>

@@ -9,6 +9,8 @@ const SAVE_STATE_DELAY_MS = 600;
 const CASCADE_STEP = 28;
 const CASCADE_COUNT = 10;
 const FIRST_OFFSET = 32;
+/** 削除したあと「元に戻す」を出しておく時間 */
+const UNDO_MS = 6000;
 
 export function canvasErrorKey(err: unknown): MessageKey {
   if (err instanceof CanvasError) {
@@ -31,6 +33,12 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
   /** 次に置く位置の番号（続けて置いても重ならないように、押した時点で数える） */
   const nextSlot = useRef(0);
   const pendingStates = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; state: WidgetState }>());
+  /** 最後に削除したウィジェット（「元に戻す」で置き直す） */
+  const [removed, setRemoved] = useState<PlacedWidget | null>(null);
+  const widgetsRef = useRef(widgets);
+  useEffect(() => {
+    widgetsRef.current = widgets;
+  }, [widgets]);
 
   const fail = useCallback(
     (err: unknown) => {
@@ -156,25 +164,48 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [token, fail],
   );
 
+  /** 削除する（確かめずにすぐ消し、少しのあいだ「元に戻す」を出す） */
   const remove = useCallback(
     (id: string) => {
+      const target = widgetsRef.current.find((w) => w.id === id);
+      if (!target) return;
       const pending = pendingStates.current.get(id);
       if (pending) clearTimeout(pending.timer);
       pendingStates.current.delete(id);
 
-      let removed: PlacedWidget | undefined;
-      setWidgets((prev) => {
-        removed = prev.find((w) => w.id === id);
-        return prev.filter((w) => w.id !== id);
-      });
+      setWidgets((prev) => prev.filter((w) => w.id !== id));
+      setRemoved(target); // 保存前のメモの文なども含めた、消す直前の中身
       removeWidget(token, id).catch((err) => {
-        // 取り除けなかったら元に戻す
-        if (removed) setWidgets((prev) => [...prev, removed!]);
+        // 消せなかったら元に戻す
+        setWidgets((prev) => [...prev, target]);
+        setRemoved((r) => (r?.id === id ? null : r));
         fail(err);
       });
     },
     [token, fail],
   );
 
-  return { widgets, error, canvasRef, place, bringToFront, move, changeState, changeWidget, remove };
+  // 「元に戻す」は少したったら消す
+  useEffect(() => {
+    if (!removed) return;
+    const id = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => clearTimeout(id);
+  }, [removed]);
+
+  /** 最後に削除したものを、同じ場所・同じ中身で置き直す */
+  const undoRemove = useCallback(async () => {
+    const target = removed;
+    if (!target) return;
+    setRemoved(null);
+    try {
+      const placed = await placeWidget(token, target.widget, target.state, target.x, target.y);
+      setWidgets((prev) => [...prev, placed]);
+    } catch (err) {
+      fail(err);
+    }
+  }, [removed, token, fail]);
+
+  const dismissUndo = useCallback(() => setRemoved(null), []);
+
+  return { widgets, error, canvasRef, place, bringToFront, move, changeState, changeWidget, remove, removed, undoRemove, dismissUndo };
 }
