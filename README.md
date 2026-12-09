@@ -149,7 +149,8 @@ Esc・「×」・もう一度ボタンを押すと閉じます。「新しい会
 使うには Gemini API のキーが必要です。
 
 1. [Google AI Studio](https://aistudio.google.com/apikey) でキーを作る
-2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.8-flash`。混み合っているときは自動で `gemini-3.7-flash` → `gemini-3.5-flash` の順に切り替えます）
+2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.8-flash`。混み合っているときは自動で `gemini-3.7-flash` → `gemini-3.5-flash` の順に切り替えます。混み合っていたモデルは 2 分間後回しにします）
+   - 返事を速くするため、AI が答える前に考える量を少なめ（`low`）にしています。難しい質問にじっくり答えてほしいときは `.env` に `GEMINI_THINKING_LEVEL=medium`（または `high`）と書きます。バックエンドのログに「最初の返事まで ○○ ms」と出るので、速さを確かめられます
 3. `docker compose up -d` でバックエンドを作り直す（`restart` では .env の変更が反映されません）
 
 キーがないあいだは、送ると「AI チャットはまだ使えるようになっていません」と表示されます。使いすぎを防ぐため、1 人が送れるのは 1 分間に 10 回まで、1 回の文は 4000 文字まで、会話は 40 件までです。

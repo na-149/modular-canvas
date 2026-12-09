@@ -29,6 +29,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-} # 管理アカウント admin のパスワード（空なら初期値 admin1234）
       GEMINI_API_KEY: ${GEMINI_API_KEY:-} # 上部バーの AI チャット用（空ならチャットは使えない）
       GEMINI_MODEL: ${GEMINI_MODEL:-}     # 空なら gemini-3.8-flash
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-} # 空なら low（返事を速くする）
       DEBUG: ${DEBUG:-}       # 1 にするとスタックトレース等の詳細ログも出す
       NO_COLOR: ${NO_COLOR:-} # 1 にするとログを色分けしない
     extra_hosts:
