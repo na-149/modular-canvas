@@ -422,16 +422,20 @@
 
 /* タイマー */
 .widget-timer__time {
-  margin-bottom: 10px;
   font-size: 36px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.widget-timer--done .widget-timer__time {
-  font-size: 24px;
-  line-height: 54px;
+/* 0 になったときのお知らせ。高さを固定して、出たり消えたりしてもボタンが動かないようにする */
+.widget-timer__done {
+  min-height: 18px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
   color: var(--c-brand);
 }
 

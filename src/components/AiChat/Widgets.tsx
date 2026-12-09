@@ -149,40 +149,53 @@ function TimerWidget({ seconds }: { seconds: number }) {
   const { t } = usePreferences();
   const [remainingMs, setRemainingMs] = useState(seconds * 1000);
   const [endsAt, setEndsAt] = useState<number | null>(null); // 動いているときだけ終わる時刻
+  // 0 になったら最初の時間に戻して止める。「時間になりました」は次に操作するまで出しておく
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
     if (endsAt === null) return;
     const tick = () => {
       const left = Math.max(0, endsAt - Date.now());
-      setRemainingMs(left);
-      if (left === 0) setEndsAt(null);
+      if (left === 0) {
+        setEndsAt(null);
+        setRemainingMs(seconds * 1000);
+        setFinished(true);
+      } else {
+        setRemainingMs(left);
+      }
     };
     tick();
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [endsAt]);
+  }, [endsAt, seconds]);
 
   const running = endsAt !== null;
-  const finished = remainingMs === 0;
-  const start = () => setEndsAt(Date.now() + remainingMs);
+  const start = () => {
+    setFinished(false);
+    setEndsAt(Date.now() + remainingMs);
+  };
   const pause = () => setEndsAt(null);
   const reset = () => {
+    setFinished(false);
     setEndsAt(null);
     setRemainingMs(seconds * 1000);
   };
 
   return (
     <div className={`widget-timer${finished ? " widget-timer--done" : ""}`}>
-      <div className="widget-timer__time" role="timer" aria-live={finished ? "assertive" : "off"}>
-        {finished ? t("widget.timeUp") : formatSeconds(Math.ceil(remainingMs / 1000))}
+      <div className="widget-timer__time" role="timer">
+        {formatSeconds(Math.ceil(remainingMs / 1000))}
       </div>
+      <p className="widget-timer__done" role="status">
+        {finished ? t("widget.timeUp") : ""}
+      </p>
       <div className="widget__actions">
         {running ? (
           <button type="button" className="widget__btn" onClick={pause}>
             {t("widget.pause")}
           </button>
         ) : (
-          <button type="button" className="widget__btn widget__btn--primary" onClick={start} disabled={finished}>
+          <button type="button" className="widget__btn widget__btn--primary" onClick={start}>
             {t("widget.start")}
           </button>
         )}
