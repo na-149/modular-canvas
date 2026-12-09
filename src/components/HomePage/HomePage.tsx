@@ -77,6 +77,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             onBringToFront={canvas.bringToFront}
             onMove={canvas.move}
             onStateChange={canvas.changeState}
+            onWidgetChange={canvas.changeWidget}
             onRemove={canvas.remove}
           />
         </div>

@@ -53,7 +53,7 @@ export const placeWidget = (token: string, widget: Widget, state: WidgetState, x
 export const updateWidget = (
   token: string,
   id: string,
-  change: { x?: number; y?: number; front?: boolean; state?: WidgetState },
+  change: { x?: number; y?: number; front?: boolean; state?: WidgetState; widget?: Widget },
 ) => call<{ widget: PlacedWidget }>(token, "PATCH", `/widgets/${id}`, change).then((r) => r.widget);
 
 export const removeWidget = (token: string, id: string) => call<void>(token, "DELETE", `/widgets/${id}`);

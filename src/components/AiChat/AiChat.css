@@ -454,7 +454,22 @@
   resize: vertical;
 }
 
+/* メモの文字の大きさ（設定で選ぶ） */
+.widget-memo--small {
+  font-size: 12px;
+}
+
+.widget-memo--large {
+  font-size: 16px;
+}
+
 /* ToDo */
+.widget-todo__hidden {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+
 .widget-todo__list {
   margin: 0 0 10px;
   padding: 0;
@@ -567,6 +582,103 @@
 .widget__icon-btn:focus-visible {
   outline: 2px solid var(--c-focus);
   outline-offset: 1px;
+}
+
+.widget__icon-btn svg {
+  display: block;
+  margin: auto;
+}
+
+/* 設定を開いているときの ⚙ */
+.widget__icon-btn--active {
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+}
+
+/* ウィジェットの設定（⚙） */
+.widget-settings {
+  display: grid;
+  gap: 10px;
+}
+
+.widget-settings__field {
+  display: grid;
+  gap: 4px;
+}
+
+.widget-settings__label {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.widget-settings .widget__input {
+  width: 100%;
+}
+
+.widget-settings__group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.widget-settings__duration {
+  display: flex;
+  gap: 8px;
+}
+
+.widget-settings__unit {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+
+.widget-settings__unit .widget__input {
+  padding: 0 6px;
+  text-align: right;
+}
+
+.widget-settings__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.widget-settings__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.widget-settings__check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--c-brand);
+}
+
+.widget-settings__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-muted);
+}
+
+.widget-settings__error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-danger);
 }
 
 /* チャットの中のウィジェットの下：「キャンバスに置く」 */

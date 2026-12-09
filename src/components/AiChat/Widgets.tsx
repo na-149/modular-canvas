@@ -4,6 +4,7 @@ import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { FavoriteButton } from "../Favorites/favorites";
 import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWidgets/AdminWidgets";
+import WidgetSettings from "./WidgetSettings";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -11,11 +12,16 @@ import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWi
  *
  * メモの文・ToDo の項目・カウンターの値（WidgetState）は呼び出し側が持つ。
  * キャンバスではそれをサーバーに保存する。タイマーの残り時間などは保存しない。
+ *
+ * 見出しの ⚙ でウィジェットごとの設定（タイトル・タイマーの時間・時計のタイムゾーンなど）を変えられる。
+ * 変えた設定は onWidgetChange で呼び出し側に渡す（キャンバスではサーバーに保存する）。
  */
 interface WidgetCardProps {
   widget: Widget;
   state: WidgetState;
   onStateChange: (state: WidgetState) => void;
+  /** 設定を変えたとき。渡さなければ ⚙ を出さない */
+  onWidgetChange?: (widget: Widget) => void;
   /** 見出しの右に並べるボタン（キャンバスから取り除く など）。お気に入りの ☆ はいつも付く */
   actions?: ReactNode;
   /** 見出しに付ける属性（キャンバスではドラッグで動かす取っ手にする） */
@@ -23,20 +29,56 @@ interface WidgetCardProps {
   className?: string;
 }
 
-export default function WidgetCard({ widget, state, onStateChange, actions, headerProps, className }: WidgetCardProps) {
+export default function WidgetCard({ widget, state, onStateChange, onWidgetChange, actions, headerProps, className }: WidgetCardProps) {
   const { t } = usePreferences();
+  const [editing, setEditing] = useState(false);
+  const settingsId = useId();
   return (
     <section className={`widget${className ? ` ${className}` : ""}`} aria-label={widget.title}>
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
+        {onWidgetChange && (
+          <button
+            type="button"
+            className={`widget__icon-btn${editing ? " widget__icon-btn--active" : ""}`}
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            aria-controls={settingsId}
+            aria-label={t("widget.settingsLabel", { title: widget.title })}
+            title={t("widget.settings")}
+          >
+            <GearIcon />
+          </button>
+        )}
         <FavoriteButton widget={widget} state={state} />
         {actions}
       </header>
       <div className="widget__body">
-        <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
+        {editing && onWidgetChange ? (
+          <WidgetSettings
+            id={settingsId}
+            widget={widget}
+            onSave={(next) => {
+              onWidgetChange(next);
+              setEditing(false);
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
+        )}
       </div>
     </section>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
   );
 }
 
@@ -70,20 +112,39 @@ export function initialWidgetState(widget: Widget): WidgetState {
 function WidgetBody({ widget, state, onStateChange }: Pick<WidgetCardProps, "widget" | "state" | "onStateChange">) {
   switch (widget.kind) {
     case "clock":
-      return <ClockWidget timeZone={widget.timeZone} />;
+      return (
+        <ClockWidget
+          timeZone={widget.timeZone}
+          showSeconds={widget.showSeconds ?? true}
+          hour12={widget.hour12 ?? false}
+          showDate={widget.showDate ?? true}
+        />
+      );
     case "timer":
-      return <TimerWidget seconds={widget.seconds} />;
+      // 時間を変えたら最初からにする
+      return <TimerWidget key={widget.seconds} seconds={widget.seconds} sound={widget.sound ?? false} />;
     case "memo": {
       const text = state && "text" in state ? state.text : widget.text;
-      return <MemoWidget text={text} title={widget.title} onChange={(text) => onStateChange({ text })} />;
+      return (
+        <MemoWidget text={text} title={widget.title} fontSize={widget.fontSize ?? "medium"} onChange={(text) => onStateChange({ text })} />
+      );
     }
     case "todo": {
       const items = state && "items" in state ? state.items : widget.items.map((text) => ({ text, done: false }));
-      return <TodoWidget items={items} onChange={(items) => onStateChange({ items })} />;
+      return <TodoWidget items={items} hideDone={widget.hideDone ?? false} onChange={(items) => onStateChange({ items })} />;
     }
     case "counter": {
       const value = state && "value" in state ? state.value : widget.start;
-      return <CounterWidget value={value} start={widget.start} step={widget.step} onChange={(value) => onStateChange({ value })} />;
+      return (
+        <CounterWidget
+          value={value}
+          start={widget.start}
+          step={widget.step}
+          min={widget.min}
+          max={widget.max}
+          onChange={(value) => onStateChange({ value })}
+        />
+      );
     }
     case "custom":
       return <CustomWidget html={widget.html} title={widget.title} />;
@@ -113,7 +174,17 @@ export function describeWidget(widget: Widget): string {
 
 /* ---------- 時計 ---------- */
 
-function ClockWidget({ timeZone }: { timeZone?: string }) {
+function ClockWidget({
+  timeZone,
+  showSeconds,
+  hour12,
+  showDate,
+}: {
+  timeZone?: string;
+  showSeconds: boolean;
+  hour12: boolean;
+  showDate: boolean;
+}) {
   const { language } = usePreferences();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -124,12 +195,21 @@ function ClockWidget({ timeZone }: { timeZone?: string }) {
   return (
     <div className="widget-clock">
       <div className="widget-clock__time">
-        {now.toLocaleTimeString(locale, { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+        {now.toLocaleTimeString(locale, {
+          timeZone,
+          hour12,
+          hour: hour12 ? "numeric" : "2-digit",
+          minute: "2-digit",
+          second: showSeconds ? "2-digit" : undefined,
+        })}
       </div>
-      <div className="widget-clock__date">
-        {now.toLocaleDateString(locale, { timeZone, year: "numeric", month: "long", day: "numeric", weekday: "short" })}
-        {timeZone && ` · ${timeZone}`}
-      </div>
+      {(showDate || timeZone) && (
+        <div className="widget-clock__date">
+          {showDate && now.toLocaleDateString(locale, { timeZone, year: "numeric", month: "long", day: "numeric", weekday: "short" })}
+          {showDate && timeZone && " · "}
+          {timeZone}
+        </div>
+      )}
     </div>
   );
 }
@@ -145,7 +225,29 @@ const formatSeconds = (total: number) => {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 };
 
-function TimerWidget({ seconds }: { seconds: number }) {
+/** 時間になったことを知らせる短い音（3 回） */
+function playChime() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.35, 0.7].forEach((offset) => {
+      const at = ctx.currentTime + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.2, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.3);
+    });
+    setTimeout(() => ctx.close(), 1500);
+  } catch {
+    /* 音が出せない環境では鳴らさない */
+  }
+}
+
+function TimerWidget({ seconds, sound }: { seconds: number; sound: boolean }) {
   const { t } = usePreferences();
   const [remainingMs, setRemainingMs] = useState(seconds * 1000);
   const [endsAt, setEndsAt] = useState<number | null>(null); // 動いているときだけ終わる時刻
@@ -160,6 +262,7 @@ function TimerWidget({ seconds }: { seconds: number }) {
         setEndsAt(null);
         setRemainingMs(seconds * 1000);
         setFinished(true);
+        if (sound) playChime();
       } else {
         setRemainingMs(left);
       }
@@ -167,7 +270,7 @@ function TimerWidget({ seconds }: { seconds: number }) {
     tick();
     const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [endsAt, seconds]);
+  }, [endsAt, seconds, sound]);
 
   const running = endsAt !== null;
   const start = () => {
@@ -209,10 +312,20 @@ function TimerWidget({ seconds }: { seconds: number }) {
 
 /* ---------- メモ ---------- */
 
-function MemoWidget({ text, title, onChange }: { text: string; title: string; onChange: (text: string) => void }) {
+function MemoWidget({
+  text,
+  title,
+  fontSize,
+  onChange,
+}: {
+  text: string;
+  title: string;
+  fontSize: "small" | "medium" | "large";
+  onChange: (text: string) => void;
+}) {
   return (
     <textarea
-      className="widget-memo"
+      className={`widget-memo widget-memo--${fontSize}`}
       value={text}
       maxLength={5000}
       onChange={(e) => onChange(e.target.value)}
@@ -224,7 +337,15 @@ function MemoWidget({ text, title, onChange }: { text: string; title: string; on
 
 /* ---------- ToDo ---------- */
 
-function TodoWidget({ items, onChange }: { items: TodoEntry[]; onChange: (items: TodoEntry[]) => void }) {
+function TodoWidget({
+  items,
+  hideDone,
+  onChange,
+}: {
+  items: TodoEntry[];
+  hideDone: boolean;
+  onChange: (items: TodoEntry[]) => void;
+}) {
   const { t } = usePreferences();
   const uid = useId();
   const [draft, setDraft] = useState("");
@@ -237,11 +358,15 @@ function TodoWidget({ items, onChange }: { items: TodoEntry[]; onChange: (items:
     setDraft("");
   };
 
+  // 隠すときも、消すときの番号がずれないように元の番号を持っておく
+  const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !(hideDone && item.done));
+  const hiddenCount = items.length - shown.length;
+
   return (
     <div className="widget-todo">
-      {items.length > 0 && (
+      {shown.length > 0 && (
         <ul className="widget-todo__list">
-          {items.map((item, i) => (
+          {shown.map(({ item, i }) => (
             <li key={i} className={`widget-todo__item${item.done ? " widget-todo__item--done" : ""}`}>
               <input
                 type="checkbox"
@@ -262,6 +387,7 @@ function TodoWidget({ items, onChange }: { items: TodoEntry[]; onChange: (items:
           ))}
         </ul>
       )}
+      {hiddenCount > 0 && <p className="widget-todo__hidden">{t("widget.hiddenDone", { count: hiddenCount })}</p>}
       <form className="widget-todo__add" onSubmit={add}>
         <input
           className="widget__input"
@@ -285,25 +411,47 @@ function CounterWidget({
   value,
   start,
   step,
+  min,
+  max,
   onChange,
 }: {
   value: number;
   start: number;
   step: number;
+  min?: number;
+  max?: number;
   onChange: (value: number) => void;
 }) {
   const { t } = usePreferences();
-  // 0.1 + 0.2 のような小数のずれを残さない
-  const tidy = (v: number) => Number(v.toFixed(10));
+  // 0.1 + 0.2 のような小数のずれを残さず、最小値・最大値の中に収める
+  const fit = (v: number) => {
+    let n = Number(v.toFixed(10));
+    if (min !== undefined) n = Math.max(min, n);
+    if (max !== undefined) n = Math.min(max, n);
+    return n;
+  };
+  const current = fit(value); // 設定で範囲を狭めたときも、範囲の中で表示する
   return (
     <div className="widget-counter">
-      <button type="button" className="widget__btn widget-counter__btn" onClick={() => onChange(tidy(value - step))} aria-label={t("widget.decrease")}>
+      <button
+        type="button"
+        className="widget__btn widget-counter__btn"
+        onClick={() => onChange(fit(current - step))}
+        disabled={min !== undefined && current <= min}
+        aria-label={t("widget.decrease")}
+      >
         −
       </button>
       <output className="widget-counter__value" aria-live="polite">
-        {value}
+        {current}
       </output>
-      <button type="button" className="widget__btn widget-counter__btn" onClick={() => onChange(tidy(value + step))} aria-label={t("widget.increase")}>
+      <button
+        type="button"
+        className="widget__btn widget-counter__btn"
+        onClick={() => onChange(fit(current + step))}
+        disabled={max !== undefined && current >= max}
+        aria-label={t("widget.increase")}
+      >
         +
       </button>
       <button type="button" className="widget__btn" onClick={() => onChange(start)}>

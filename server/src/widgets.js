@@ -18,6 +18,7 @@ const USER_KINDS = ["clock", "timer", "memo", "todo", "counter", "custom"];
 export const ADMIN_KINDS = ["admin_logs", "admin_logins", "admin_users"];
 export const WIDGET_KINDS = [...USER_KINDS, ...ADMIN_KINDS];
 const LOG_LEVELS = ["info", "warn", "error"];
+const FONT_SIZES = ["small", "medium", "large"];
 
 const MAX_TITLE = 40;
 const MAX_MEMO = 2000;
@@ -48,8 +49,16 @@ export function widgetTool({ admin = false } = {}) {
             minutes: { type: "number", description: "timer: length in minutes (may be fractional, e.g. 0.5 for 30 seconds)." },
             text: { type: "string", description: "memo: initial text." },
             items: { type: "array", items: { type: "string" }, description: "todo: initial items." },
+            showSeconds: { type: "boolean", description: "clock: show seconds (default true)." },
+            hour12: { type: "boolean", description: "clock: 12-hour time with AM/PM (default false)." },
+            showDate: { type: "boolean", description: "clock: show the date (default true)." },
+            sound: { type: "boolean", description: "timer: play a sound when time is up (default false)." },
+            fontSize: { type: "string", enum: FONT_SIZES, description: "memo: text size (default medium)." },
+            hideDone: { type: "boolean", description: "todo: hide completed items (default false)." },
             start: { type: "number", description: "counter: starting value (default 0)." },
             step: { type: "number", description: "counter: amount added or removed per click (default 1)." },
+            min: { type: "number", description: "counter: lowest allowed value. Omit for no limit." },
+            max: { type: "number", description: "counter: highest allowed value. Omit for no limit." },
             ...(admin
               ? {
                   minLevel: {
@@ -96,7 +105,13 @@ function validTimeZone(tz) {
   }
 }
 
-/** AI が渡してきた値を確かめて、画面に送る形にする。使えなければ null */
+/** true / false のどちらかなら、その値。それ以外（指定なし）は既定値に任せるので入れない */
+const optionalBoolean = (v) => (typeof v === "boolean" ? v : undefined);
+
+/**
+ * AI が渡してきた値（または画面のウィジェットの設定で変えた値）を確かめて、画面に送る形にする。使えなければ null。
+ * 設定画面で足した項目（showSeconds など）は省略できる。省略したときの既定値は画面側（Widgets.tsx）が決める。
+ */
 export function normalizeWidget(args, { admin = false } = {}) {
   const kind = args?.kind;
   if (!WIDGET_KINDS.includes(kind)) return null;
@@ -105,24 +120,50 @@ export function normalizeWidget(args, { admin = false } = {}) {
 
   switch (kind) {
     case "clock":
-      return { kind, title, timeZone: validTimeZone(args.timeZone) };
-    case "timer": {
-      const minutes = isFiniteNumber(args.minutes) && args.minutes > 0 ? Math.min(args.minutes, 24 * 60) : 5;
-      return { kind, title, seconds: Math.max(1, Math.round(minutes * 60)) };
-    }
-    case "memo":
-      return { kind, title, text: typeof args.text === "string" ? args.text.slice(0, MAX_MEMO) : "" };
-    case "todo": {
-      const items = Array.isArray(args.items) ? args.items : [];
-      return { kind, title, items: items.map((i) => clip(i, MAX_TODO_ITEM)).filter(Boolean).slice(0, MAX_TODO_ITEMS) };
-    }
-    case "counter":
       return {
         kind,
         title,
-        start: isFiniteNumber(args.start) ? args.start : 0,
-        step: isFiniteNumber(args.step) && args.step !== 0 ? Math.abs(args.step) : 1,
+        timeZone: validTimeZone(args.timeZone),
+        showSeconds: optionalBoolean(args.showSeconds),
+        hour12: optionalBoolean(args.hour12),
+        showDate: optionalBoolean(args.showDate),
       };
+    case "timer": {
+      const minutes = isFiniteNumber(args.minutes) && args.minutes > 0 ? Math.min(args.minutes, 24 * 60) : 5;
+      return { kind, title, seconds: Math.max(1, Math.round(minutes * 60)), sound: optionalBoolean(args.sound) };
+    }
+    case "memo":
+      return {
+        kind,
+        title,
+        text: typeof args.text === "string" ? args.text.slice(0, MAX_MEMO) : "",
+        fontSize: FONT_SIZES.includes(args.fontSize) ? args.fontSize : undefined,
+      };
+    case "todo": {
+      const items = Array.isArray(args.items) ? args.items : [];
+      return {
+        kind,
+        title,
+        items: items.map((i) => clip(i, MAX_TODO_ITEM)).filter(Boolean).slice(0, MAX_TODO_ITEMS),
+        hideDone: optionalBoolean(args.hideDone),
+      };
+    }
+    case "counter": {
+      let min = isFiniteNumber(args.min) ? args.min : undefined;
+      let max = isFiniteNumber(args.max) ? args.max : undefined;
+      if (min !== undefined && max !== undefined && min > max) [min, max] = [max, min];
+      let start = isFiniteNumber(args.start) ? args.start : 0;
+      if (min !== undefined) start = Math.max(min, start);
+      if (max !== undefined) start = Math.min(max, start);
+      return {
+        kind,
+        title,
+        start,
+        step: isFiniteNumber(args.step) && args.step !== 0 ? Math.abs(args.step) : 1,
+        min,
+        max,
+      };
+    }
     case "admin_logs":
       return { kind, title, minLevel: LOG_LEVELS.includes(args.minLevel) ? args.minLevel : "info" };
     case "admin_logins":
@@ -144,12 +185,18 @@ export function normalizeWidget(args, { admin = false } = {}) {
  * キャンバスに置くときに使う。画面から届く値は信用せず、AI から届いたときと同じ決まりで直す。
  */
 export function normalizeClientWidget(widget, options) {
+  let result;
   if (widget?.kind === "timer") {
     const seconds = Number(widget.seconds);
-    return normalizeWidget({ ...widget, minutes: Number.isFinite(seconds) ? seconds / 60 : undefined }, options);
+    result = normalizeWidget({ ...widget, minutes: Number.isFinite(seconds) ? seconds / 60 : undefined }, options);
+  } else {
+    result = normalizeWidget(widget, options);
   }
-  return normalizeWidget(widget, options);
+  return result && withoutUndefined(result);
 }
+
+/** 省略した項目（undefined）を取り除く。保存する JSON と、お気に入りの同じ／違うの判定をそろえるため */
+const withoutUndefined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
 export const isAdminKind = (kind) => ADMIN_KINDS.includes(kind);
 

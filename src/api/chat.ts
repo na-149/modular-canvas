@@ -11,13 +11,16 @@ export interface ChatMessage {
   content: string;
 }
 
-/** AI が作ったウィジェット（server/src/widgets.js の normalizeWidget と同じ形） */
+/**
+ * AI が作ったウィジェット（server/src/widgets.js の normalizeWidget と同じ形）。
+ * ? の付いた項目はウィジェットの設定（⚙）で変えるもので、省略したときは Widgets.tsx の既定値になる。
+ */
 export type Widget =
-  | { kind: "clock"; title: string; timeZone?: string }
-  | { kind: "timer"; title: string; seconds: number }
-  | { kind: "memo"; title: string; text: string }
-  | { kind: "todo"; title: string; items: string[] }
-  | { kind: "counter"; title: string; start: number; step: number }
+  | { kind: "clock"; title: string; timeZone?: string; showSeconds?: boolean; hour12?: boolean; showDate?: boolean }
+  | { kind: "timer"; title: string; seconds: number; sound?: boolean }
+  | { kind: "memo"; title: string; text: string; fontSize?: "small" | "medium" | "large" }
+  | { kind: "todo"; title: string; items: string[]; hideDone?: boolean }
+  | { kind: "counter"; title: string; start: number; step: number; min?: number; max?: number }
   | { kind: "custom"; title: string; html: string }
   // サイト管理ウィジェット（管理者だけ）
   | { kind: "admin_logs"; title: string; minLevel: "info" | "warn" | "error" }

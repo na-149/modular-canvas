@@ -251,6 +251,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
                         widget={w.widget}
                         state={w.state}
                         onStateChange={(state) => updateWidget(m.id, j, { state })}
+                        onWidgetChange={(widget) => updateWidget(m.id, j, { widget })}
                       />
                       <div className="ai-chat__place">
                         {w.placeError && (

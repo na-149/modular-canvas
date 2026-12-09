@@ -20,7 +20,7 @@ export function canvasErrorKey(err: unknown): MessageKey {
 }
 
 /**
- * キャンバスに置いたウィジェットを読み込み、置く・動かす・中身を保存する・取り除く。
+ * キャンバスに置いたウィジェットを読み込み、置く・動かす・中身や設定を保存する・取り除く。
  * 画面はすぐに変え、サーバーへの保存は後ろで行う（失敗したら知らせる）。
  */
 export function useCanvas(token: string, onLoginRequired: () => void) {
@@ -133,6 +133,29 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [flushState],
   );
 
+  /** 設定（⚙）を変える。画面はすぐ変え、保存できなかったら元に戻す */
+  const changeWidget = useCallback(
+    (id: string, widget: Widget) => {
+      let before: Widget | undefined;
+      setWidgets((prev) =>
+        prev.map((w) => {
+          if (w.id !== id) return w;
+          before = w.widget;
+          return { ...w, widget };
+        }),
+      );
+      updateWidget(token, id, { widget }).then(
+        // サーバーで直した値（タイトルの長さなど）に合わせる
+        (saved) => setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, widget: saved.widget } : w))),
+        (err) => {
+          if (before) setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, widget: before! } : w)));
+          fail(err);
+        },
+      );
+    },
+    [token, fail],
+  );
+
   const remove = useCallback(
     (id: string) => {
       const pending = pendingStates.current.get(id);
@@ -153,5 +176,5 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [token, fail],
   );
 
-  return { widgets, error, canvasRef, place, bringToFront, move, changeState, remove };
+  return { widgets, error, canvasRef, place, bringToFront, move, changeState, changeWidget, remove };
 }

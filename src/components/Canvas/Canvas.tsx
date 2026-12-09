@@ -1,6 +1,6 @@
 import { KeyboardEvent, PointerEvent, RefObject, useRef, useState } from "react";
 import type { PlacedWidget } from "../../api/canvas";
-import type { WidgetState } from "../../api/chat";
+import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import WidgetCard, { isWideWidget } from "../AiChat/Widgets";
@@ -13,6 +13,7 @@ interface CanvasProps {
   onBringToFront: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
   onStateChange: (id: string, state: WidgetState) => void;
+  onWidgetChange: (id: string, widget: Widget) => void;
   onRemove: (id: string) => void;
 }
 
@@ -24,7 +25,7 @@ const KEY_STEP_LARGE = 64;
  * キャンバス。AI チャットから「キャンバスに置く」を押したウィジェットだけが並ぶ（ほかの情報は置かない）。
  * ウィジェットは見出しをドラッグするか、見出しを選んで矢印キーで動かせる。
  */
-export default function Canvas({ canvasRef, widgets, error, onBringToFront, onMove, onStateChange, onRemove }: CanvasProps) {
+export default function Canvas({ canvasRef, widgets, error, onBringToFront, onMove, onStateChange, onWidgetChange, onRemove }: CanvasProps) {
   const { t } = usePreferences();
   return (
     <main ref={canvasRef} className="home__main canvas" aria-label={t("common.canvas")}>
@@ -35,6 +36,7 @@ export default function Canvas({ canvasRef, widgets, error, onBringToFront, onMo
           onBringToFront={onBringToFront}
           onMove={onMove}
           onStateChange={onStateChange}
+          onWidgetChange={onWidgetChange}
           onRemove={onRemove}
         />
       ))}
@@ -47,11 +49,11 @@ export default function Canvas({ canvasRef, widgets, error, onBringToFront, onMo
   );
 }
 
-interface PlacedWidgetViewProps extends Pick<CanvasProps, "onBringToFront" | "onMove" | "onStateChange" | "onRemove"> {
+interface PlacedWidgetViewProps extends Pick<CanvasProps, "onBringToFront" | "onMove" | "onStateChange" | "onWidgetChange" | "onRemove"> {
   placed: PlacedWidget;
 }
 
-function PlacedWidgetView({ placed, onBringToFront, onMove, onStateChange, onRemove }: PlacedWidgetViewProps) {
+function PlacedWidgetView({ placed, onBringToFront, onMove, onStateChange, onWidgetChange, onRemove }: PlacedWidgetViewProps) {
   const { t } = usePreferences();
   /** ドラッグ中の位置（離すまでは画面だけ動かす） */
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
@@ -108,6 +110,7 @@ function PlacedWidgetView({ placed, onBringToFront, onMove, onStateChange, onRem
         widget={placed.widget}
         state={placed.state}
         onStateChange={(state) => onStateChange(placed.id, state)}
+        onWidgetChange={(widget) => onWidgetChange(placed.id, widget)}
         headerProps={{
           className: "canvas__handle",
           tabIndex: 0,

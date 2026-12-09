@@ -3,7 +3,7 @@
  *
  *   GET    /api/canvas/widgets       自分のキャンバスのウィジェット（奥から手前の順）
  *   POST   /api/canvas/widgets       置く        { widget, state?, x, y }
- *   PATCH  /api/canvas/widgets/:id   動かす・中身を保存する { x?, y?, front?, state? }（front: true で一番手前へ）
+ *   PATCH  /api/canvas/widgets/:id   動かす・中身や設定を保存する { x?, y?, front?, state?, widget? }（front: true で一番手前へ。widget は設定を変えたウィジェット）
  *   DELETE /api/canvas/widgets/:id   取り除く
  *
  *   GET    /api/canvas/favorites     お気に入りに登録したウィジェット（新しい順）
@@ -132,8 +132,24 @@ export function canvasRouter(jwtSecret) {
       const [[row]] = await query("SELECT widget FROM canvas_widgets WHERE id = ? AND user_id = ?", [id, req.userId]);
       if (!row) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
 
+      const current = parseJson(row.widget);
       const sets = [];
       const params = [];
+      if (body.widget !== undefined) {
+        // 設定の変更。種類は変えられない。管理ウィジェットは今も管理者のときだけ
+        if (body.widget?.kind !== current.kind) {
+          return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの種類は変えられません" });
+        }
+        if (isAdminKind(current.kind) && !(await userIsAdmin(req.userId))) {
+          return res.status(403).json({ code: "admin_only", message: "管理者だけが変更できるウィジェットです" });
+        }
+        const widget = normalizeClientWidget(body.widget, { admin: true });
+        if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
+        // AI が書いた HTML は設定では変えられない
+        if (widget.kind === "custom") widget.html = current.html;
+        sets.push("widget = ?");
+        params.push(JSON.stringify(widget));
+      }
       if (isNumber(body.x)) {
         sets.push("x = ?");
         params.push(clampPosition(body.x));
@@ -143,7 +159,7 @@ export function canvasRouter(jwtSecret) {
         params.push(clampPosition(body.y));
       }
       if (body.state !== undefined) {
-        const state = normalizeWidgetState(parseJson(row.widget).kind, body.state);
+        const state = normalizeWidgetState(current.kind, body.state);
         if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
         sets.push("state = ?");
         params.push(state === null ? null : JSON.stringify(state));
