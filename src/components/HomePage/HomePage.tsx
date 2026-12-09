@@ -35,6 +35,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   const panelSetter = (name: "chat" | "favorites" | "admin") => (open: boolean) => setPanel(open ? name : null);
   const trashRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState({ dragging: false, overTrash: false });
+  const [gulp, setGulp] = useState(0);
 
   return (
     <SessionTokenProvider token={token}>
@@ -45,7 +46,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
               <span className="brand-mark" aria-hidden="true" />
               Modular Canvas
             </div>
-            <Trash trashRef={trashRef} dragging={drag.dragging} over={drag.overTrash} />
+            <Trash trashRef={trashRef} dragging={drag.dragging} over={drag.overTrash} gulp={gulp} />
             <div className="home__user">
               <AiChat
                 token={token}
@@ -86,6 +87,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             onRemove={canvas.remove}
             trashRef={trashRef}
             onDragStateChange={setDrag}
+            onTrashDrop={() => setGulp((n) => n + 1)}
           />
 
           {canvas.removed && (

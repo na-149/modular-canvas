@@ -31,8 +31,19 @@
   outline-offset: -2px;
 }
 
+/* ドラッグ中は画面に固定して、上部バーやパネルより手前に出す */
 .canvas__item--dragging {
-  opacity: 0.92;
+  z-index: 1000;
+  opacity: 0.95;
+  transition:
+    transform 0.18s ease-out,
+    opacity 0.18s ease-out;
+}
+
+.canvas__item--dragging .widget {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.08),
+    0 20px 48px rgba(0, 0, 0, 0.22);
 }
 
 .canvas__item--dragging .canvas__handle {
@@ -56,14 +67,24 @@
   box-shadow: var(--shadow-md);
 }
 
-/* ゴミ箱の上にいるとき（離すと削除される） */
+/* ゴミ箱の上にいるとき（離すと削除される）：つかんだ点に向かって小さくなる */
 .canvas__item--trash {
-  opacity: 0.55;
+  opacity: 0.7;
+  transform: scale(0.5);
 }
 
 .canvas__item--trash .widget {
   outline: 2px solid var(--c-danger);
   outline-offset: 2px;
+}
+
+/* ゴミ箱の上で離したとき：ゴミ箱へ吸い込まれる（長さは Canvas.tsx の DISPOSE_MS と合わせる） */
+.canvas__item--disposing {
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.32s cubic-bezier(0.55, 0, 0.75, 0.2),
+    opacity 0.32s ease-in;
 }
 
 /* 削除したあとの「元に戻す」 */
@@ -115,6 +136,8 @@
 
 /* 上部バーのゴミ箱 */
 .trash {
+  position: relative;
+  z-index: 1001; /* ドラッグ中・吸い込まれる途中のウィジェット（1000）より手前に出して、重なっても見えるようにする */
   display: flex;
   align-items: center;
   gap: 6px;
@@ -142,7 +165,7 @@
   border-color: var(--c-danger);
 }
 
-/* ゴミ箱の上にいるとき：離すと削除される */
+/* ゴミ箱の上にいるとき：離すと削除される（ふたが開いて、小さく揺れる） */
 .trash--over {
   color: var(--c-surface);
   background: var(--c-danger);
@@ -150,13 +173,75 @@
   transform: scale(1.08);
 }
 
+.trash__icon {
+  display: flex;
+}
+
+.trash__lid {
+  transform-box: fill-box;
+  transform-origin: right bottom;
+  transition: transform 0.2s ease-out;
+}
+
+.trash--over .trash__lid {
+  transform: translateY(-1px) rotate(28deg);
+}
+
+.trash--over .trash__icon {
+  animation: trash-wobble 0.5s ease-in-out infinite;
+}
+
+/* ゴミ箱に入れたとき：「ごくん」と弾む */
+.trash__icon--gulp {
+  animation: trash-gulp 0.45s ease-out;
+}
+
+@keyframes trash-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes trash-gulp {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.45) translateY(-2px);
+  }
+  55% {
+    transform: scale(0.85);
+  }
+  80% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .trash {
+  .trash,
+  .trash__lid,
+  .canvas__item--dragging {
     transition: none;
   }
 
-  .trash--over {
+  .trash--over,
+  .canvas__item--trash {
     transform: none;
+  }
+
+  .trash--over .trash__icon,
+  .trash__icon--gulp {
+    animation: none;
   }
 }
 

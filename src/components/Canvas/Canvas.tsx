@@ -1,4 +1,4 @@
-import { KeyboardEvent, PointerEvent, RefObject, useRef, useState } from "react";
+import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useRef, useState } from "react";
 import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
@@ -20,6 +20,8 @@ interface CanvasProps {
   trashRef: RefObject<HTMLElement | null>;
   /** ドラッグを始めた・終えた、ゴミ箱の上に入った・出たとき（ゴミ箱の強調表示に使う） */
   onDragStateChange: (state: { dragging: boolean; overTrash: boolean }) => void;
+  /** ゴミ箱に入れて削除したとき（ゴミ箱のアニメーションに使う） */
+  onTrashDrop: () => void;
 }
 
 /** 矢印キーで動かす幅（Shift を押しながらだと大きく） */
@@ -42,6 +44,7 @@ export default function Canvas({
   onRemove,
   trashRef,
   onDragStateChange,
+  onTrashDrop,
 }: CanvasProps) {
   const { t } = usePreferences();
   return (
@@ -55,8 +58,10 @@ export default function Canvas({
           onStateChange={onStateChange}
           onWidgetChange={onWidgetChange}
           onRemove={onRemove}
+          canvasRef={canvasRef}
           trashRef={trashRef}
           onDragStateChange={onDragStateChange}
+          onTrashDrop={onTrashDrop}
         />
       ))}
       {error && (
@@ -69,12 +74,26 @@ export default function Canvas({
 }
 
 interface PlacedWidgetViewProps
-  extends Pick<CanvasProps, "onBringToFront" | "onMove" | "onStateChange" | "onWidgetChange" | "onRemove" | "trashRef" | "onDragStateChange"> {
+  extends Pick<
+    CanvasProps,
+    "canvasRef" | "onBringToFront" | "onMove" | "onStateChange" | "onWidgetChange" | "onRemove" | "trashRef" | "onDragStateChange" | "onTrashDrop"
+  > {
   placed: PlacedWidget;
 }
 
+/** ゴミ箱に吸い込まれるアニメーションの長さ（Canvas.css の .canvas__item--disposing と合わせる） */
+const DISPOSE_MS = 320;
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/**
+ * キャンバスに置いた 1 つのウィジェット。
+ * ドラッグ中は画面に固定した位置（position: fixed）で描くので、上部バーの上にも重ねて動かせる。
+ * 離したらキャンバスの中の位置に直して保存する。ゴミ箱の上で離したら、吸い込まれるアニメーションのあとで削除する。
+ */
 function PlacedWidgetView({
   placed,
+  canvasRef,
   onBringToFront,
   onMove,
   onStateChange,
@@ -82,20 +101,42 @@ function PlacedWidgetView({
   onRemove,
   trashRef,
   onDragStateChange,
+  onTrashDrop,
 }: PlacedWidgetViewProps) {
   const { t } = usePreferences();
-  /** ドラッグ中の位置（離すまでは画面だけ動かす） */
-  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const itemRef = useRef<HTMLDivElement>(null);
+  /** ドラッグ中の位置（画面の左上から。離すまでは画面だけ動かす） */
+  const [dragView, setDragView] = useState<{ left: number; top: number; grabX: number; grabY: number } | null>(null);
   const [overTrash, setOverTrash] = useState(false);
-  const drag = useRef<{ pointerX: number; pointerY: number; x: number; y: number; moved: boolean; overTrash: boolean } | null>(null);
-
-  const x = dragPos?.x ?? placed.x;
-  const y = dragPos?.y ?? placed.y;
+  /** ゴミ箱へ吸い込まれる動き（ゴミ箱の真ん中までのずれ） */
+  const [disposing, setDisposing] = useState<{ dx: number; dy: number } | null>(null);
+  const drag = useRef<{
+    pointerX: number;
+    pointerY: number;
+    left: number;
+    top: number;
+    /** つかんだ点（ウィジェットの左上から）。小さくなるときはこの点に向かって縮む */
+    grabX: number;
+    grabY: number;
+    moved: boolean;
+    overTrash: boolean;
+  } | null>(null);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」は動かさない
+    if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
+    const rect = itemRef.current?.getBoundingClientRect();
+    if (!rect) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { pointerX: e.clientX, pointerY: e.clientY, x: placed.x, y: placed.y, moved: false, overTrash: false };
+    drag.current = {
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      left: rect.left,
+      top: rect.top,
+      grabX: e.clientX - rect.left,
+      grabY: e.clientY - rect.top,
+      moved: false,
+      overTrash: false,
+    };
     onBringToFront(placed.id);
   };
 
@@ -110,19 +151,44 @@ function PlacedWidgetView({
     d.moved = true;
     d.overTrash = over;
     setOverTrash(over);
-    setDragPos({ x: Math.max(0, d.x + dx), y: Math.max(0, d.y + dy) });
+    setDragView({ left: d.left + dx, top: d.top + dy, grabX: d.grabX, grabY: d.grabY });
   };
 
   const endDrag = (drop: boolean) => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved) {
-      onDragStateChange({ dragging: false, overTrash: false });
-      if (drop && d.overTrash) onRemove(placed.id); // ゴミ箱の上で離したら削除
-      else if (drop && dragPos) onMove(placed.id, dragPos.x, dragPos.y);
+    if (!d?.moved) return;
+    onDragStateChange({ dragging: false, overTrash: false });
+
+    if (drop && d.overTrash) {
+      // ゴミ箱の上で離した：ゴミ箱の真ん中へ吸い込まれてから削除する
+      const trash = trashRef.current?.getBoundingClientRect();
+      if (!trash || !dragView || prefersReducedMotion()) {
+        onTrashDrop();
+        onRemove(placed.id);
+        return;
+      }
+      setDisposing({
+        dx: trash.left + trash.width / 2 - (dragView.left + d.grabX),
+        dy: trash.top + trash.height / 2 - (dragView.top + d.grabY),
+      });
+      setTimeout(() => {
+        onTrashDrop();
+        onRemove(placed.id);
+      }, DISPOSE_MS);
+      return;
+    }
+
+    if (drop && dragView) {
+      // 画面の位置をキャンバスの中の位置に直す（上部バーの上で離したときは、キャンバスの上の端に置く）
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const c = canvas.getBoundingClientRect();
+        onMove(placed.id, dragView.left - c.left - canvas.clientLeft + canvas.scrollLeft, dragView.top - c.top - canvas.clientTop + canvas.scrollTop);
+      }
     }
     setOverTrash(false);
-    setDragPos(null);
+    setDragView(null);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -145,10 +211,28 @@ function PlacedWidgetView({
     onMove(placed.id, placed.x + d[0], placed.y + d[1]);
   };
 
+  const floating = dragView !== null;
+  const style: CSSProperties = floating
+    ? {
+        position: "fixed",
+        left: dragView.left,
+        top: dragView.top,
+        transformOrigin: `${dragView.grabX}px ${dragView.grabY}px`,
+        transform: disposing ? `translate(${disposing.dx}px, ${disposing.dy}px) scale(0.05) rotate(-12deg)` : undefined,
+      }
+    : { left: placed.x, top: placed.y, zIndex: placed.z };
+
   return (
     <div
-      className={`canvas__item${isWideWidget(placed.widget) ? " canvas__item--wide" : ""}${dragPos ? " canvas__item--dragging" : ""}${overTrash ? " canvas__item--trash" : ""}`}
-      style={{ left: x, top: y, zIndex: placed.z }}
+      ref={itemRef}
+      className={
+        "canvas__item" +
+        (isWideWidget(placed.widget) ? " canvas__item--wide" : "") +
+        (floating ? " canvas__item--dragging" : "") +
+        (overTrash ? " canvas__item--trash" : "") +
+        (disposing ? " canvas__item--disposing" : "")
+      }
+      style={style}
       onPointerDownCapture={() => onBringToFront(placed.id)}
     >
       <WidgetCard
