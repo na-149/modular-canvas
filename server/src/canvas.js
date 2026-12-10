@@ -20,7 +20,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { log } from "./logger.js";
-import { GROUP_KIND, MAX_GROUP_ITEMS, needsAdmin, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+import { GROUP_KIND, MAX_GROUP_ITEMS, minWidgetSize, needsAdmin, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
 import { userIsAdmin } from "./admin.js";
 
 /** サイト管理ウィジェットなら、今も管理者かを DB で確かめる（それ以外は確かめずに通す） */
@@ -30,9 +30,7 @@ const allowedKind = async (req) => !needsAdmin(req.body?.widget) || (await userI
 const MAX_WIDGETS = 50;
 /** 位置の上限（px）。キャンバスの外へ飛んでいかないように */
 const MAX_POSITION = 20000;
-/** ふちをドラッグして変えられる大きさ（px）。画面（Canvas.tsx の MIN_W など）と合わせる */
-const MIN_W = 200;
-const MIN_H = 80;
+/** ふちをドラッグして変えられる大きさ（px）。小さくできる限界は種類ごと（widgets.js の minWidgetSize） */
 const MAX_SIZE = 2000;
 /** 大きさ。数なら範囲に収め、null は「既定の大きさ」。それ以外は undefined（変えない） */
 const readSize = (v, min) => (v === null ? null : isNumber(v) ? Math.min(MAX_SIZE, Math.max(min, Math.round(v))) : undefined);
@@ -153,8 +151,9 @@ export function canvasRouter(jwtSecret) {
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
     const x = clampPosition(isNumber(req.body.x) ? req.body.x : 0);
     const y = clampPosition(isNumber(req.body.y) ? req.body.y : 0);
-    const w = readSize(req.body.w, MIN_W) ?? null;
-    const h = readSize(req.body.h, MIN_H) ?? null;
+    const min = minWidgetSize(widget);
+    const w = readSize(req.body.w, min.w) ?? null;
+    const h = readSize(req.body.h, min.h) ?? null;
 
     try {
       const [[{ count, maxZ }]] = await query(
@@ -220,8 +219,9 @@ export function canvasRouter(jwtSecret) {
         sets.push("y = ?");
         params.push(clampPosition(body.y));
       }
-      for (const [key, min] of [["w", MIN_W], ["h", MIN_H]]) {
-        const size = readSize(body[key], min);
+      const min = minWidgetSize(next);
+      for (const key of ["w", "h"]) {
+        const size = readSize(body[key], min[key]);
         if (size === undefined) continue;
         sets.push(`${key} = ?`);
         params.push(size);

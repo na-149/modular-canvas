@@ -6,7 +6,8 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
 import WidgetCard, { hasCustomWidget, isWideWidget } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
 import { CanvasItemContext } from "./canvasItem";
-import ResizeHandles, { MAX_SIZE, MIN_H, MIN_W, ResizeView } from "./ResizeHandles";
+import ResizeHandles, { ResizeView } from "./ResizeHandles";
+import { MAX_SIZE, minWidgetSize } from "./minSize";
 import "./Canvas.css";
 
 interface CanvasProps {
@@ -201,9 +202,18 @@ function PlacedWidgetView({
   const [merging, setMerging] = useState(false);
   /** ふちをドラッグして大きさを変えている途中の見た目（離すまでは画面だけ変える） */
   const [resizeView, setResizeView] = useState<ResizeView | null>(null);
-  const shown: ResizeView = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
+  /** AI が作ったもの 1 つだけのとき、その中身の等倍の高さ（小さくできる限界に使う） */
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const min = minWidgetSize(placed.widget, placed.widget.kind === "custom" ? customHeight : null);
+  const view = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
+  // 前に保存した大きさが限界より小さくても（中身が増えたときなど）、限界までは広げて出す
+  const shown: ResizeView = {
+    ...view,
+    w: view.w === null ? null : Math.max(view.w, min.w),
+    h: view.h === null ? null : Math.max(view.h, min.h),
+  };
   const fitHeight = placed.h !== null && placed.widget.kind === "custom";
-  const itemContext = useMemo(() => ({ fitHeight }), [fitHeight]);
+  const itemContext = useMemo(() => ({ fitHeight, onCustomHeight: setCustomHeight }), [fitHeight]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
@@ -304,7 +314,7 @@ function PlacedWidgetView({
       e.preventDefault();
       const [dw, dh] = delta[e.key];
       const clampSize = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, v));
-      onResize(placed.id, dw ? { w: clampSize(el.offsetWidth + dw, MIN_W) } : { h: clampSize(el.offsetHeight + dh, MIN_H) });
+      onResize(placed.id, dw ? { w: clampSize(el.offsetWidth + dw, min.w) } : { h: clampSize(el.offsetHeight + dh, min.h) });
       return;
     }
     if (e.key === "Delete" || e.key === "Backspace") {
@@ -356,7 +366,7 @@ function PlacedWidgetView({
         </p>
       )}
       {!floating && !disposing && (
-        <ResizeHandles itemRef={itemRef} view={shown} onPreview={setResizeView} onCommit={(change) => onResize(placed.id, change)} />
+        <ResizeHandles itemRef={itemRef} view={shown} minW={min.w} minH={min.h} onPreview={setResizeView} onCommit={(change) => onResize(placed.id, change)} />
       )}
       <CanvasItemContext.Provider value={itemContext}>
       <WidgetCard

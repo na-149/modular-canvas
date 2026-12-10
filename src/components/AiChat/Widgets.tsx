@@ -6,6 +6,7 @@ import { FavoriteButton } from "../Favorites/favorites";
 import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWidgets/AdminWidgets";
 import WidgetSettings from "./WidgetSettings";
 import { useCanvasItem } from "../Canvas/canvasItem";
+import { CUSTOM_MIN_ZOOM } from "../Canvas/minSize";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -598,6 +599,10 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
   // 高さを決めたときは、その高さにも収まるようにする
   const canvasItem = useCanvasItem();
   const loaded = useRef(false);
+  const canvasItemRef = useRef(canvasItem);
+  useEffect(() => {
+    canvasItemRef.current = canvasItem;
+  }, [canvasItem]);
   const postFit = () => {
     if (canvasItem && loaded.current) {
       frameRef.current?.contentWindow?.postMessage({ widgetFit: CUSTOM_FIT_WIDTH, fitHeight: canvasItem.fitHeight }, "*");
@@ -616,7 +621,9 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
-      const message = e.data as { widgetHeight?: unknown; widgetSave?: unknown };
+      const message = e.data as { widgetHeight?: unknown; widgetNatural?: unknown; widgetSave?: unknown };
+      const natural = message?.widgetNatural;
+      if (typeof natural === "number" && Number.isFinite(natural) && natural > 0) canvasItemRef.current?.onCustomHeight(Math.min(natural, 4000));
       const h = message?.widgetHeight;
       if (typeof h === "number" && Number.isFinite(h)) {
         setHeight(Math.min(MAX_FRAME_HEIGHT, Math.max(MIN_FRAME_HEIGHT, Math.ceil(h))));
@@ -668,7 +675,7 @@ function buildCustomDocument(html: string, scheme: string, data: unknown): strin
 <style>:root{color-scheme:${scheme}}html,body{margin:0}body{padding:12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:transparent}</style>
 <script>window.widget={data:${json},save:function(v){var s;try{s=JSON.stringify(v===undefined?null:v)}catch(e){return false}if(s.length>${MAX_CUSTOM_DATA})return false;window.widget.data=JSON.parse(s);parent.postMessage({widgetSave:s},"*");return true}};</script>
 </head><body>${html}
-<script>(function(){var de=document.documentElement,base=0,post=function(){parent.postMessage({widgetHeight:Math.ceil(de.getBoundingClientRect().height)},"*")},fitH=false,fit=function(){if(!base){de.style.zoom="";return}var z=innerWidth/base;if(fitH){de.style.zoom="1";var h=de.getBoundingClientRect().height;if(h>0)z=Math.min(z,innerHeight/h)}de.style.zoom=String(Math.min(3,Math.max(0.5,z)))};addEventListener("resize",fit);addEventListener("message",function(e){if(e.source===parent&&e.data&&typeof e.data.widgetFit==="number"){base=e.data.widgetFit;fitH=e.data.fitHeight===true;fit()}});new ResizeObserver(post).observe(de);post();})();</script>
+<script>(function(){var de=document.documentElement,base=0,post=function(){var h=de.getBoundingClientRect().height;parent.postMessage({widgetHeight:Math.ceil(h),widgetNatural:Math.ceil(h/(parseFloat(de.style.zoom)||1))},"*")},fitH=false,fit=function(){if(!base){de.style.zoom="";return}var z=innerWidth/base;if(fitH){de.style.zoom="1";var h=de.getBoundingClientRect().height;if(h>0)z=Math.min(z,innerHeight/h)}de.style.zoom=String(Math.min(3,Math.max(${CUSTOM_MIN_ZOOM},z)))};addEventListener("resize",fit);addEventListener("message",function(e){if(e.source===parent&&e.data&&typeof e.data.widgetFit==="number"){base=e.data.widgetFit;fitH=e.data.fitHeight===true;fit()}});new ResizeObserver(post).observe(de);post();})();</script>
 </body></html>`;
 }
 

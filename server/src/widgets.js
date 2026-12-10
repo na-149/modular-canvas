@@ -321,3 +321,35 @@ export function normalizeWidgetState(kind, state, widget) {
       return null;
   }
 }
+
+/**
+ * キャンバスでウィジェットを小さくできる限界（カード全体の幅・高さ、px）。
+ * 画面（src/components/Canvas/minSize.ts）と同じ値。AI が作ったものは、画面では中身の高さでさらに大きくすることがある
+ */
+const SIZE_HEAD_H = 41 + 2; // 見出しの高さと、カードの上下の線
+const SIZE_PART_HEAD_H = 30;
+const PART_MIN_SIZE = {
+  clock: { w: 240, body: 69 },
+  timer: { w: 240, body: 129 },
+  counter: { w: 260, body: 69 },
+  memo: { w: 240, body: 89 },
+  todo: { w: 240, body: 159 },
+  custom: { w: 310, body: 100 },
+  admin_logs: { w: 360, body: 180 },
+  admin_logins: { w: 360, body: 180 },
+  admin_users: { w: 300, body: 160 },
+};
+const FALLBACK_MIN_SIZE = { w: 240, body: 69 };
+const partMin = (kind) => PART_MIN_SIZE[kind] ?? FALLBACK_MIN_SIZE;
+
+export function minWidgetSize(widget) {
+  if (widget?.kind === GROUP_KIND) {
+    const items = Array.isArray(widget.items) ? widget.items : [];
+    return {
+      w: Math.max(260, ...items.map((i) => partMin(i?.kind).w)),
+      h: SIZE_HEAD_H + items.reduce((sum, i) => sum + SIZE_PART_HEAD_H + partMin(i?.kind).body, 0),
+    };
+  }
+  const min = partMin(widget?.kind);
+  return { w: min.w, h: SIZE_HEAD_H + min.body };
+}

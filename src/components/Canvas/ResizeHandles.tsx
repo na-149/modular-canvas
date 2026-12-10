@@ -1,10 +1,7 @@
 import { PointerEvent, RefObject, useRef } from "react";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 
-/** 変えられる大きさ（px。server/src/canvas.js の MIN_W・MIN_H・MAX_SIZE と合わせる） */
-export const MIN_W = 200;
-export const MIN_H = 80;
-export const MAX_SIZE = 2000;
+import { MAX_SIZE } from "./minSize";
 
 /** 大きさを変えている途中の位置と大きさ（キャンバスの中の px）。w・h が null なら既定の大きさのまま */
 export interface ResizeView {
@@ -20,6 +17,9 @@ const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 interface ResizeHandlesProps {
   itemRef: RefObject<HTMLDivElement | null>;
   view: ResizeView;
+  /** 小さくできる限界（種類ごと。minSize.ts） */
+  minW: number;
+  minH: number;
   /** 動かしているあいだの見た目（null: 終わった） */
   onPreview: (view: ResizeView | null) => void;
   /** 離したとき。変わった分だけを渡す */
@@ -35,7 +35,7 @@ const clamp = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, Math.
  * 上下を変えなければ高さは中身に合わせたまま、左右を変えなければ幅は既定のまま。
  * ふちをダブルクリックすると既定の大きさに戻す。
  */
-export default function ResizeHandles({ itemRef, view, onPreview, onCommit }: ResizeHandlesProps) {
+export default function ResizeHandles({ itemRef, view, minW, minH, onPreview, onCommit }: ResizeHandlesProps) {
   const { t } = usePreferences();
   const drag = useRef<{ edge: Edge; pointerX: number; pointerY: number; origin: ResizeView; start: ResizeView & { w: number; h: number }; last: ResizeView } | null>(null);
 
@@ -58,16 +58,16 @@ export default function ResizeHandles({ itemRef, view, onPreview, onCommit }: Re
     const dy = e.clientY - d.pointerY;
     const { start, edge } = d;
     const next: ResizeView = { ...d.origin };
-    if (edge.includes("e")) next.w = clamp(start.w + dx, MIN_W);
-    if (edge.includes("s")) next.h = clamp(start.h + dy, MIN_H);
+    if (edge.includes("e")) next.w = clamp(start.w + dx, minW);
+    if (edge.includes("s")) next.h = clamp(start.h + dy, minH);
     if (edge.includes("w")) {
       // 左のふち：右のふちを動かさない（キャンバスの左端より外には出さない）
-      const w = clamp(Math.min(start.w - dx, start.w + start.x), MIN_W);
+      const w = clamp(Math.min(start.w - dx, start.w + start.x), minW);
       next.w = w;
       next.x = start.x + start.w - w;
     }
     if (edge.includes("n")) {
-      const h = clamp(Math.min(start.h - dy, start.h + start.y), MIN_H);
+      const h = clamp(Math.min(start.h - dy, start.h + start.y), minH);
       next.h = h;
       next.y = start.y + start.h - h;
     }
