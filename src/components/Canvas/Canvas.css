@@ -250,3 +250,36 @@
     display: none;
   }
 }
+
+/* AI チャットのウィジェットをドラッグしているあいだ：ここに置けることを知らせる */
+.canvas--drop-ready {
+  outline: 2px dashed var(--c-border-strong);
+  outline-offset: -10px;
+}
+
+/* キャンバスの上に来たとき：離すとここに置かれる */
+.canvas--drop-over {
+  outline-color: var(--c-brand);
+  background-color: var(--c-brand-soft);
+}
+
+.canvas__drop-hint {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  width: fit-content;
+  margin: -32px auto 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.canvas--drop-over .canvas__drop-hint {
+  color: var(--c-brand);
+  border-color: var(--c-brand);
+}

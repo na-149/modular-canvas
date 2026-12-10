@@ -22,6 +22,8 @@ interface WidgetCardProps {
   onStateChange: (state: WidgetState) => void;
   /** 設定を変えたとき。渡さなければ ⚙ を出さない */
   onWidgetChange?: (widget: Widget) => void;
+  /** 見本として見せるだけで、中身は操作できない（AI チャットの中）。見出しの ⚙ と ☆ は使える */
+  preview?: boolean;
   /** 見出しの右に並べるボタン（キャンバスから取り除く など）。お気に入りの ☆ はいつも付く */
   actions?: ReactNode;
   /** 見出しに付ける属性（キャンバスではドラッグで動かす取っ手にする） */
@@ -29,12 +31,12 @@ interface WidgetCardProps {
   className?: string;
 }
 
-export default function WidgetCard({ widget, state, onStateChange, onWidgetChange, actions, headerProps, className }: WidgetCardProps) {
+export default function WidgetCard({ widget, state, onStateChange, onWidgetChange, preview, actions, headerProps, className }: WidgetCardProps) {
   const { t } = usePreferences();
   const [editing, setEditing] = useState(false);
   const settingsId = useId();
   return (
-    <section className={`widget${className ? ` ${className}` : ""}`} aria-label={widget.title}>
+    <section className={`widget${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`} aria-label={widget.title}>
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
@@ -65,6 +67,11 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
             }}
             onCancel={() => setEditing(false)}
           />
+        ) : preview ? (
+          // 見本：クリックもキーボードも届かないようにする（inert）
+          <div className="widget__preview" inert>
+            <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
+          </div>
         ) : (
           <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
         )}

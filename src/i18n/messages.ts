@@ -154,6 +154,7 @@ const ja = {
   "chat.errorFailed": "AI から返事をもらえませんでした。時間をおいて再度お試しください。",
   "chat.place": "キャンバスに置く",
   "chat.placing": "置いています…",
+  "chat.dragHint": "ドラッグしてキャンバスに置けます",
   "chat.placedCount": "{count} 個置きました",
 
   // サイト管理ウィジェット（管理者だけ）
@@ -207,6 +208,8 @@ const ja = {
   "canvas.removeShort": "取り除く",
   "canvas.removed": "「{title}」を削除しました",
   "canvas.undo": "元に戻す",
+  "canvas.dropHere": "キャンバスまでドラッグして離すと置けます",
+  "canvas.dropRelease": "離すとここに置きます",
   "trash.label": "ゴミ箱",
   "trash.dragHere": "ここに入れて削除",
   "trash.drop": "離すと削除",
@@ -413,6 +416,7 @@ const en: Record<MessageKey, string> = {
   "chat.errorFailed": "Couldn't get a reply from the AI. Please try again later.",
   "chat.place": "Place on canvas",
   "chat.placing": "Placing…",
+  "chat.dragHint": "Drag onto the canvas to place",
   "chat.placedCount": "Placed {count}",
 
   "widget.kindAdminLogs": "Logs",
@@ -463,6 +467,8 @@ const en: Record<MessageKey, string> = {
   "canvas.removeShort": "Remove",
   "canvas.removed": "Deleted \"{title}\"",
   "canvas.undo": "Undo",
+  "canvas.dropHere": "Drag onto the canvas and release to place",
+  "canvas.dropRelease": "Release to place it here",
   "trash.label": "Trash",
   "trash.dragHere": "Drop here to delete",
   "trash.drop": "Release to delete",

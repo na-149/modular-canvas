@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
@@ -36,6 +36,9 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   const trashRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState({ dragging: false, overTrash: false });
   const [gulp, setGulp] = useState(0);
+  /** AI チャットのウィジェットをキャンバスへドラッグしている様子（null: していない / true: キャンバスの上） */
+  const [dropHover, setDropHover] = useState<boolean | null>(null);
+  const canvasDrop = useMemo(() => ({ isOver: canvas.isCanvasPoint, onHover: setDropHover }), [canvas.isCanvasPoint]);
 
   return (
     <SessionTokenProvider token={token}>
@@ -52,6 +55,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                 token={token}
                 onLoginRequired={onLogout}
                 onPlaceWidget={canvas.place}
+                canvasDrop={canvasDrop}
                 open={panel === "chat"}
                 onOpenChange={panelSetter("chat")}
               />
@@ -88,6 +92,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             trashRef={trashRef}
             onDragStateChange={setDrag}
             onTrashDrop={() => setGulp((n) => n + 1)}
+            dropHover={dropHover}
           />
 
           {canvas.removed && (

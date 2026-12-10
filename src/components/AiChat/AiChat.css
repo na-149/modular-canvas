@@ -704,3 +704,65 @@
   font-size: 12px;
   color: var(--c-success-strong);
 }
+
+/* チャットの中のウィジェット：見本として見せるだけ（中身は操作できない）。つかんでキャンバスへドラッグできる */
+.ai-chat__widget {
+  cursor: grab;
+  touch-action: none; /* タッチでドラッグしたときにチャットごとスクロールしない */
+  user-select: none;
+}
+
+.ai-chat__widget:active {
+  cursor: grabbing;
+}
+
+.ai-chat__widget .widget__head {
+  cursor: inherit;
+}
+
+/* ドラッグしているあいだ、元の場所は薄くする */
+.ai-chat__widget--dragging {
+  opacity: 0.4;
+}
+
+.ai-chat__place-hint {
+  margin-right: auto;
+  color: var(--c-text-muted);
+}
+
+/* ドラッグしているあいだはパネルを薄くし、後ろのキャンバスにも置けるようにする */
+.ai-chat {
+  transition: opacity 0.15s;
+}
+
+.ai-chat--dragging {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ドラッグ中の見本（キャンバスに置いたときの大きさ） */
+.chat-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none; /* 下にあるものを調べられるように */
+  transform: rotate(-2deg);
+  transition: transform 0.15s;
+}
+
+.chat-drag-ghost .widget {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.08),
+    0 20px 48px rgba(0, 0, 0, 0.22);
+}
+
+/* キャンバスの上：まっすぐにして、置かれる姿を見せる */
+.chat-drag-ghost--over {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat,
+  .chat-drag-ghost {
+    transition: none;
+  }
+}

@@ -2,16 +2,18 @@ import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ChatError, ChatMessage, streamChat, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
-import WidgetCard, { describeWidget, initialWidgetState } from "./Widgets";
+import ChatWidgetItem, { CanvasDropTarget, ViewportPoint } from "./ChatWidgetItem";
+import { describeWidget, initialWidgetState } from "./Widgets";
 import "./AiChat.css";
 
 interface AiChatProps {
   token: string;
   /** ログインが切れていたとき（ログイン画面へ戻す） */
   onLoginRequired: () => void;
-  /** ウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す */
-  onPlaceWidget: (widget: Widget, state: WidgetState) => Promise<MessageKey | null>;
+  /** ウィジェットをキャンバスに置く（at があればその位置に）。失敗したら理由の文言のキーを返す */
+  onPlaceWidget: (widget: Widget, state: WidgetState, at?: ViewportPoint) => Promise<MessageKey | null>;
+  /** チャットのウィジェットをキャンバスへドラッグするための、キャンバスとのつなぎ */
+  canvasDrop: CanvasDropTarget;
   /** パネルが開いているか（お気に入りのパネルと同時に開かないよう、HomePage が持つ） */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,7 +61,7 @@ const toApi = (messages: Message[]): ChatMessage[] =>
  * 「〇〇を作って」と頼むと、AI が作ったウィジェットがチャットの中に届き、そのまま使える。
  * Esc・「×」・もう一度ボタンを押すと閉じる。会話はこのタブを開いているあいだだけ残る。
  */
-export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, onOpenChange: setOpen }: AiChatProps) {
+export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDrop, open, onOpenChange: setOpen }: AiChatProps) {
   const { t, language } = usePreferences();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -72,6 +74,8 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
   const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
+  /** チャットのウィジェットをキャンバスへドラッグしているあいだ（パネルを薄くして、後ろのキャンバスを見せる） */
+  const [dragging, setDragging] = useState(false);
 
   // 開いたら入力欄へ
   useEffect(() => {
@@ -182,7 +186,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
       {open && (
         <section
           id={panelId}
-          className="ai-chat"
+          className={`ai-chat${dragging ? " ai-chat--dragging" : ""}`}
           aria-label={t("chat.label")}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -239,15 +243,15 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, open, on
                     </div>
                   )}
                   {m.widgets.map((w, j) => (
-                    <div key={j}>
-                      <WidgetCard
-                        widget={w.widget}
-                        state={w.state}
-                        onStateChange={(state) => updateWidget(m.id, j, { state })}
-                        onWidgetChange={(widget) => updateWidget(m.id, j, { widget })}
-                      />
-                      <ChatPlaceButton widget={w.widget} state={w.state} onPlaceWidget={onPlaceWidget} />
-                    </div>
+                    <ChatWidgetItem
+                      key={j}
+                      widget={w.widget}
+                      state={w.state}
+                      onWidgetChange={(widget) => updateWidget(m.id, j, { widget })}
+                      onPlaceWidget={onPlaceWidget}
+                      canvasDrop={canvasDrop}
+                      onDraggingChange={setDragging}
+                    />
                   ))}
                 </div>
               );
@@ -326,27 +330,6 @@ function StopIcon() {
     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
       <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
     </svg>
-  );
-}
-
-/**
- * チャットのウィジェットの下の「キャンバスに置く」。押した回数だけ置く（そのときの中身・設定で置く）。
- */
-function ChatPlaceButton({ widget, state, onPlaceWidget }: { widget: Widget; state: WidgetState } & Pick<AiChatProps, "onPlaceWidget">) {
-  const { t } = usePreferences();
-  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(widget, state));
-  return (
-    <div className="ai-chat__place">
-      {error && (
-        <span className="ai-chat__place-error" role="alert">
-          {t(error)}
-        </span>
-      )}
-      <PlaceStatus placed={placed} pending={pending} />
-      <button type="button" className="widget__btn" onClick={place}>
-        {t("chat.place")}
-      </button>
-    </div>
   );
 }
 

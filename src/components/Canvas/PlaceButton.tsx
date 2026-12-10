@@ -9,15 +9,15 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
  *   pending … 置いている途中の数
  *   error   … 最後に失敗した理由（次に押すと消える）
  */
-export function usePlaceButton(placeOne: () => Promise<MessageKey | null>) {
+export function usePlaceButton<A extends unknown[]>(placeOne: (...args: A) => Promise<MessageKey | null>) {
   const [placed, setPlaced] = useState(0);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<MessageKey | null>(null);
 
-  const place = async () => {
+  const place = async (...args: A) => {
     setPending((n) => n + 1);
     setError(null);
-    const errorKey = await placeOne();
+    const errorKey = await placeOne(...args);
     setPending((n) => n - 1);
     if (errorKey) setError(errorKey);
     else setPlaced((n) => n + 1);

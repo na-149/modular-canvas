@@ -22,6 +22,8 @@ interface CanvasProps {
   onDragStateChange: (state: { dragging: boolean; overTrash: boolean }) => void;
   /** ゴミ箱に入れて削除したとき（ゴミ箱のアニメーションに使う） */
   onTrashDrop: () => void;
+  /** AI チャットのウィジェットをドラッグしているとき（null: していない / false: キャンバスの外 / true: キャンバスの上） */
+  dropHover: boolean | null;
 }
 
 /** 矢印キーで動かす幅（Shift を押しながらだと大きく） */
@@ -45,10 +47,20 @@ export default function Canvas({
   trashRef,
   onDragStateChange,
   onTrashDrop,
+  dropHover,
 }: CanvasProps) {
   const { t } = usePreferences();
   return (
-    <main ref={canvasRef} className="home__main canvas" aria-label={t("common.canvas")}>
+    <main
+      ref={canvasRef}
+      className={`home__main canvas${dropHover !== null ? " canvas--drop-ready" : ""}${dropHover ? " canvas--drop-over" : ""}`}
+      aria-label={t("common.canvas")}
+    >
+      {dropHover !== null && (
+        <p className="canvas__drop-hint" aria-hidden="true">
+          {t(dropHover ? "canvas.dropRelease" : "canvas.dropHere")}
+        </p>
+      )}
       {widgets.map((w) => (
         <PlacedWidgetView
           key={w.id}

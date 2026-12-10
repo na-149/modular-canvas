@@ -88,13 +88,25 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     return () => [...pending.keys()].forEach(flushState);
   }, [flushState]);
 
-  /** チャットのウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す */
+  /**
+   * ウィジェットをキャンバスに置く。失敗したら理由の文言のキーを返す。
+   * at（画面の左上からの位置）があれば、そこに置く（AI チャットからドラッグして離した場所）。
+   * なければ、いま見えている場所の左上から少しずつずらして置く。
+   */
   const place = useCallback(
-    async (widget: Widget, state: WidgetState): Promise<MessageKey | null> => {
+    async (widget: Widget, state: WidgetState, at?: { left: number; top: number }): Promise<MessageKey | null> => {
       const el = canvasRef.current;
-      const offset = FIRST_OFFSET + CASCADE_STEP * (nextSlot.current++ % CASCADE_COUNT);
-      const x = (el?.scrollLeft ?? 0) + offset;
-      const y = (el?.scrollTop ?? 0) + offset;
+      let x: number;
+      let y: number;
+      if (at && el) {
+        const r = el.getBoundingClientRect();
+        x = Math.max(0, Math.round(at.left - r.left - el.clientLeft + el.scrollLeft));
+        y = Math.max(0, Math.round(at.top - r.top - el.clientTop + el.scrollTop));
+      } else {
+        const offset = FIRST_OFFSET + CASCADE_STEP * (nextSlot.current++ % CASCADE_COUNT);
+        x = (el?.scrollLeft ?? 0) + offset;
+        y = (el?.scrollTop ?? 0) + offset;
+      }
       try {
         const placed = await placeWidget(token, widget, state, x, y);
         setWidgets((prev) => [...prev, placed]);
@@ -207,5 +219,11 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
 
   const dismissUndo = useCallback(() => setRemoved(null), []);
 
-  return { widgets, error, canvasRef, place, bringToFront, move, changeState, changeWidget, remove, removed, undoRemove, dismissUndo };
+  /** その点（画面の左上から）がキャンバスの上か。上に重なったパネルやバーの上なら false */
+  const isCanvasPoint = useCallback((clientX: number, clientY: number) => {
+    const hit = document.elementFromPoint(clientX, clientY);
+    return !!hit && !!canvasRef.current?.contains(hit);
+  }, []);
+
+  return { widgets, error, canvasRef, place, isCanvasPoint, bringToFront, move, changeState, changeWidget, remove, removed, undoRemove, dismissUndo };
 }
