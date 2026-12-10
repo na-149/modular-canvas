@@ -20,12 +20,15 @@ import { log } from "./logger.js";
 import { ADMIN_WIDGET_PROMPT, NON_ADMIN_WIDGET_PROMPT, normalizeWidget, WIDGET_PROMPT, widgetTool } from "./widgets.js";
 import { userIsAdmin } from "./admin.js";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /**
- * MODEL が混み合っている（503）・使える量を超えた（429）ときに、順に試すモデル。
- * 新しいモデルほど混みやすいので、少し前のモデルに逃がす。
+ * 使うモデル。速さを測った結果（2026-12）、新しい gemini-3.8-flash・3.7-flash は混み合っていて
+ * 答え始めるまでに 20〜45 秒以上かかることが多く、3.5 系は 0.5〜1 秒ほどで答え始めたので、3.5 系を先にする。
  */
-const FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash"];
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+/**
+ * MODEL が遅い・混み合っている（503）・使える量を超えた（429）ときに、順に試すモデル。速いものから並べる。
+ */
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"];
 const MODELS = [MODEL, ...FALLBACK_MODELS.filter((m) => m !== MODEL)];
 
 /** 次のモデルで試し直す価値のあるエラーか */
@@ -58,6 +61,13 @@ const noThinkingConfig = new Set();
 
 const thinkingConfigFor = (model) =>
   THINKING_LEVEL === "off" || noThinkingConfig.has(model) ? undefined : { thinkingLevel: THINKING_LEVEL.toUpperCase() }; // SDK の ThinkingLevel と同じ大文字（LOW など）
+
+/**
+ * 最初のモデルがこの時間たっても答え始めなければ、次のモデルにも同時に聞き、先に答え始めた方を使う（遅い方は止める）。
+ * Gemini は混み具合で、同じモデルでも答え始めるまでが 1 秒のときも 60 秒のときもあるため。
+ * .env の GEMINI_HEDGE_MS で変えられる（0 にすると同時には聞かず、失敗したときだけ次へ移る）。
+ */
+const HEDGE_MS = process.env.GEMINI_HEDGE_MS === undefined || process.env.GEMINI_HEDGE_MS === "" ? 2500 : Number(process.env.GEMINI_HEDGE_MS);
 
 /** thinking_level の指定が原因で断られたか */
 const isThinkingConfigError = (err) => err instanceof ApiError && err.status === 400 && /thinking/i.test(err.message ?? "");
@@ -124,6 +134,74 @@ function errorCode(err) {
   return "ai_failed";
 }
 
+/**
+ * モデルに順に聞き、最初に答え始めたものを返す。
+ *   ・答え始めるまでに HEDGE_MS かかったら、次のモデルにも同時に聞く
+ *   ・混み合っている（503/429）と断られたら、すぐ次のモデルに聞く（そのモデルはしばらく後回し）
+ *   ・先に答え始めたモデルが決まったら、ほかは止める
+ * どれも答えられなければ、最後のエラーを投げる。
+ */
+function firstToAnswer(candidates, attempt, signal) {
+  return new Promise((resolve, reject) => {
+    const running = new Map(); // モデル名 → その問い合わせを止めるための AbortController
+    let next = 0;
+    let done = false;
+    let lastError = null;
+    let timer = null;
+
+    const stopOthers = (except) => {
+      for (const [m, ac] of running) if (m !== except) ac.abort();
+    };
+    const fail = (err) => {
+      done = true;
+      clearTimeout(timer);
+      stopOthers(null);
+      reject(err);
+    };
+    const onAbort = () => fail(signal.reason ?? new Error("aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    const launch = (reason) => {
+      if (done || next >= candidates.length) return;
+      const model = candidates[next++];
+      if (reason) log.warn(`AI チャット: ${reason}ため ${model} にも聞きます`);
+      const ac = new AbortController();
+      running.set(model, ac);
+      clearTimeout(timer);
+      if (HEDGE_MS > 0 && next < candidates.length) {
+        timer = setTimeout(() => launch(`${model} が ${HEDGE_MS} ms たっても答え始めない`), HEDGE_MS);
+      }
+      attempt(model, ac.signal).then(
+        ({ iterator, first }) => {
+          running.delete(model);
+          if (done) return void iterator.return?.();
+          done = true;
+          clearTimeout(timer);
+          signal.removeEventListener("abort", onAbort);
+          signal.addEventListener("abort", () => ac.abort(), { once: true }); // 利用者が止めたら、使っている問い合わせも止める
+          stopOthers(model);
+          resolve({ model, iterator, first });
+        },
+        (err) => {
+          running.delete(model);
+          if (done) return;
+          if (ac.signal.aborted && !signal.aborted) return; // 自分で止めたもの
+          lastError = err;
+          if (shouldTryNextModel(err)) {
+            busyUntil.set(model, Date.now() + BUSY_SKIP_MS);
+            if (next < candidates.length) return launch(`${model} が混み合っている（${err.status}）`);
+          } else if (running.size === 0) {
+            return fail(err); // 混雑ではない失敗（キーの間違いなど）は、ほかが動いていなければそのまま返す
+          }
+          if (running.size === 0 && next >= candidates.length) fail(lastError);
+        },
+      );
+    };
+
+    launch(null);
+  });
+}
+
 let client = null;
 
 export function chatRouter(jwtSecret) {
@@ -183,7 +261,7 @@ export function chatRouter(jwtSecret) {
       const systemInstruction = [SYSTEM_PROMPT, WIDGET_PROMPT, admin ? ADMIN_WIDGET_PROMPT : NON_ADMIN_WIDGET_PROMPT, LANGUAGE_NOTE[language]]
         .filter(Boolean)
         .join("\n");
-      const open = (model) =>
+      const open = (model, signal) =>
         client.models.generateContentStream({
           model,
           contents,
@@ -191,41 +269,36 @@ export function chatRouter(jwtSecret) {
             systemInstruction,
             tools: [widgetTool({ admin })],
             thinkingConfig: thinkingConfigFor(model),
-            abortSignal: controller.signal,
+            abortSignal: signal,
           },
         });
 
-      // 返事を書き始める前のエラーなら、次のモデルで試し直す
-      let stream;
-      let model;
-      const candidates = modelsToTry();
-      for (const [i, candidate] of candidates.entries()) {
-        model = candidate;
+      /** 1 つのモデルに聞いて、最初のかたまりが届くまで待つ */
+      const attempt = async (model, signal) => {
+        let stream;
         try {
-          try {
-            stream = await open(model);
-          } catch (err) {
-            // このモデルが thinking_level を受け付けなかったら、つけずに試し直す（以後もつけない）
-            if (!isThinkingConfigError(err) || !thinkingConfigFor(model)) throw err;
-            log.warn(`AI チャット: ${model} は thinking_level「${THINKING_LEVEL}」を使えないため、指定せずに試します`);
-            noThinkingConfig.add(model);
-            stream = await open(model);
-          }
-          busyUntil.delete(model);
-          break;
+          stream = await open(model, signal);
         } catch (err) {
-          if (shouldTryNextModel(err)) busyUntil.set(model, Date.now() + BUSY_SKIP_MS);
-          if (i === candidates.length - 1 || !shouldTryNextModel(err) || controller.signal.aborted) throw err;
-          log.warn(`AI チャット: ${model} が混み合っているため ${candidates[i + 1]} で試します（${err.status}。しばらくは ${model} を後回しにします）`);
+          // このモデルが thinking_level を受け付けなかったら、つけずに試し直す（以後もつけない）
+          if (!isThinkingConfigError(err) || !thinkingConfigFor(model)) throw err;
+          log.warn(`AI チャット: ${model} は thinking_level「${THINKING_LEVEL}」を使えないため、指定せずに試します`);
+          noThinkingConfig.add(model);
+          stream = await open(model, signal);
         }
-      }
+        const iterator = stream[Symbol.asyncIterator]();
+        return { iterator, first: await iterator.next() };
+      };
+
+      const { model, iterator, first } = await firstToAnswer(modelsToTry(), attempt, controller.signal);
+      busyUntil.delete(model);
 
       let finishReason;
       let blocked = false;
       let usage;
       let produced = false; // 文かウィジェットを 1 つでも送ったか
       const widgets = [];
-      for await (const chunk of stream) {
+      for (let next = first; !next.done; next = await iterator.next()) {
+        const chunk = next.value;
         if (chunk.promptFeedback?.blockReason) blocked = true;
         finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
         usage = chunk.usageMetadata ?? usage;

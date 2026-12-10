@@ -149,7 +149,11 @@ Esc・「×」・もう一度ボタンを押すと閉じます。「新しい会
 使うには Gemini API のキーが必要です。
 
 1. [Google AI Studio](https://aistudio.google.com/apikey) でキーを作る
-2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.8-flash`。混み合っているときは自動で `gemini-3.7-flash` → `gemini-3.5-flash` の順に切り替えます。混み合っていたモデルは 2 分間後回しにします）
+2. `.env` に `GEMINI_API_KEY=作ったキー` を書く（モデルを変えたいときは `GEMINI_MODEL=` も。書かなければ `gemini-3.5-flash`）
+   - 返事が速いように、次のようにしています（2026-12 に測ったとき、新しい `gemini-3.8-flash`・`3.7-flash` は混み合っていて答え始めるまで 20〜45 秒以上かかり、`3.5-flash` は 1 秒ほどでした）
+     - 速いモデルから順に使う：`gemini-3.5-flash` → `3.5-flash-lite` → `3.6-flash` → `3.7-flash` → `3.8-flash`
+     - 2.5 秒たっても答え始めなければ、次のモデルにも同時に聞いて、先に答えた方を使う（`.env` の `GEMINI_HEDGE_MS` で時間を変えられます。`0` で同時に聞かない）
+     - 混み合っていると断られたモデルは、2 分間後回しにする
    - 返事を速くするため、AI が答える前に考える量を少なめ（`low`）にしています。難しい質問にじっくり答えてほしいときは `.env` に `GEMINI_THINKING_LEVEL=medium`（または `high`）と書きます。バックエンドのログに「最初の返事まで ○○ ms」と出るので、速さを確かめられます
 3. `docker compose up -d` でバックエンドを作り直す（`restart` では .env の変更が反映されません）
 
