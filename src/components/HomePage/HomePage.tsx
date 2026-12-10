@@ -89,6 +89,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             onStateChange={canvas.changeState}
             onWidgetChange={canvas.changeWidget}
             onRemove={canvas.remove}
+            onCombine={(sourceId, targetId) => canvas.combine(sourceId, targetId, t("widget.groupTitle"))}
+            onSplit={canvas.split}
             trashRef={trashRef}
             onDragStateChange={setDrag}
             onTrashDrop={() => setGulp((n) => n + 1)}

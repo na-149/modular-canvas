@@ -16,6 +16,10 @@ interface CanvasProps {
   onStateChange: (id: string, state: WidgetState) => void;
   onWidgetChange: (id: string, widget: Widget) => void;
   onRemove: (id: string) => void;
+  /** ウィジェットを別のウィジェットに重ねて離したとき（1 枚にまとめる） */
+  onCombine: (sourceId: string, targetId: string) => void;
+  /** まとめたものの「分ける」 */
+  onSplit: (id: string) => void;
   /** 上部バーのゴミ箱（ここまでドラッグして離すと削除） */
   trashRef: RefObject<HTMLElement | null>;
   /** ドラッグを始めた・終えた、ゴミ箱の上に入った・出たとき（ゴミ箱の強調表示に使う） */
@@ -26,6 +30,17 @@ interface CanvasProps {
   dropHover: boolean | null;
 }
 
+/** 1 枚にまとめられる数（server/src/widgets.js の MAX_GROUP_ITEMS と合わせる） */
+const MAX_GROUP_ITEMS = 6;
+const partCount = (w: PlacedWidget) => (w.widget.kind === "group" ? w.widget.items.length : 1);
+
+/** 重ねている先（ドラッグ中に、つかんでいる点の下にあるほかのウィジェット） */
+interface MergeHover {
+  targetId: string;
+  /** まとめると数が多すぎる */
+  full: boolean;
+}
+
 /** 矢印キーで動かす幅（Shift を押しながらだと大きく） */
 const KEY_STEP = 16;
 const KEY_STEP_LARGE = 64;
@@ -34,6 +49,7 @@ const KEY_STEP_LARGE = 64;
  * キャンバス。AI チャットから「キャンバスに置く」を押したウィジェットだけが並ぶ（ほかの情報は置かない）。
  * ウィジェットは見出しをドラッグするか、見出しを選んで矢印キーで動かせる。
  * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（すぐに「元に戻す」ができる）。
+ * ほかのウィジェットの上までドラッグして離すと、1 枚にまとまる（見出しの「分ける」で元に戻せる）。
  */
 export default function Canvas({
   canvasRef,
@@ -44,12 +60,27 @@ export default function Canvas({
   onStateChange,
   onWidgetChange,
   onRemove,
+  onCombine,
+  onSplit,
   trashRef,
   onDragStateChange,
   onTrashDrop,
   dropHover,
 }: CanvasProps) {
   const { t } = usePreferences();
+  const [merge, setMerge] = useState<MergeHover | null>(null);
+  /** つかんでいる点の下にあるほかのウィジェット（まとめる先）を探す */
+  const findMergeTarget = (sourceId: string, clientX: number, clientY: number): MergeHover | null => {
+    for (const el of document.elementsFromPoint(clientX, clientY)) {
+      const id = (el.closest(".canvas__item[data-widget-id]") as HTMLElement | null)?.dataset.widgetId;
+      if (!id || id === sourceId) continue;
+      const source = widgets.find((w) => w.id === sourceId);
+      const target = widgets.find((w) => w.id === id);
+      if (!source || !target) return null;
+      return { targetId: id, full: partCount(source) + partCount(target) > MAX_GROUP_ITEMS };
+    }
+    return null;
+  };
   return (
     <main
       ref={canvasRef}
@@ -70,6 +101,11 @@ export default function Canvas({
           onStateChange={onStateChange}
           onWidgetChange={onWidgetChange}
           onRemove={onRemove}
+          onCombine={onCombine}
+          onSplit={onSplit}
+          findMergeTarget={findMergeTarget}
+          onMergeHover={setMerge}
+          mergeState={merge?.targetId === w.id ? (merge.full ? "full" : "ready") : null}
           canvasRef={canvasRef}
           trashRef={trashRef}
           onDragStateChange={onDragStateChange}
@@ -88,9 +124,23 @@ export default function Canvas({
 interface PlacedWidgetViewProps
   extends Pick<
     CanvasProps,
-    "canvasRef" | "onBringToFront" | "onMove" | "onStateChange" | "onWidgetChange" | "onRemove" | "trashRef" | "onDragStateChange" | "onTrashDrop"
+    | "canvasRef"
+    | "onBringToFront"
+    | "onMove"
+    | "onStateChange"
+    | "onWidgetChange"
+    | "onRemove"
+    | "onCombine"
+    | "onSplit"
+    | "trashRef"
+    | "onDragStateChange"
+    | "onTrashDrop"
   > {
   placed: PlacedWidget;
+  findMergeTarget: (sourceId: string, clientX: number, clientY: number) => MergeHover | null;
+  onMergeHover: (hover: MergeHover | null) => void;
+  /** ほかのウィジェットがこの上に重ねられている（ready: 離すとまとまる / full: 数が多すぎてまとめられない） */
+  mergeState: "ready" | "full" | null;
 }
 
 /** ゴミ箱に吸い込まれるアニメーションの長さ（Canvas.css の .canvas__item--disposing と合わせる） */
@@ -111,6 +161,11 @@ function PlacedWidgetView({
   onStateChange,
   onWidgetChange,
   onRemove,
+  onCombine,
+  onSplit,
+  findMergeTarget,
+  onMergeHover,
+  mergeState,
   trashRef,
   onDragStateChange,
   onTrashDrop,
@@ -132,7 +187,9 @@ function PlacedWidgetView({
     grabY: number;
     moved: boolean;
     overTrash: boolean;
+    merge: MergeHover | null;
   } | null>(null);
+  const [merging, setMerging] = useState(false);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
@@ -148,6 +205,7 @@ function PlacedWidgetView({
       grabY: e.clientY - rect.top,
       moved: false,
       overTrash: false,
+      merge: null,
     };
     onBringToFront(placed.id);
   };
@@ -163,6 +221,10 @@ function PlacedWidgetView({
     d.moved = true;
     d.overTrash = over;
     setOverTrash(over);
+    const merge = over ? null : findMergeTarget(placed.id, e.clientX, e.clientY);
+    if (merge?.targetId !== d.merge?.targetId || merge?.full !== d.merge?.full) onMergeHover(merge);
+    d.merge = merge;
+    setMerging(!!merge && !merge.full);
     setDragView({ left: d.left + dx, top: d.top + dy, grabX: d.grabX, grabY: d.grabY });
   };
 
@@ -171,6 +233,15 @@ function PlacedWidgetView({
     drag.current = null;
     if (!d?.moved) return;
     onDragStateChange({ dragging: false, overTrash: false });
+    if (d.merge) onMergeHover(null);
+    setMerging(false);
+
+    if (drop && d.merge && !d.merge.full && !d.overTrash) {
+      // ほかのウィジェットの上で離した：1 枚にまとめる（このウィジェットは消え、相手の場所に入る）
+      setDragView(null);
+      onCombine(placed.id, d.merge.targetId);
+      return;
+    }
 
     if (drop && d.overTrash) {
       // ゴミ箱の上で離した：ゴミ箱の真ん中へ吸い込まれてから削除する
@@ -223,6 +294,7 @@ function PlacedWidgetView({
     onMove(placed.id, placed.x + d[0], placed.y + d[1]);
   };
 
+  const isGroup = placed.widget.kind === "group";
   const floating = dragView !== null;
   const style: CSSProperties = floating
     ? {
@@ -237,16 +309,24 @@ function PlacedWidgetView({
   return (
     <div
       ref={itemRef}
+      data-widget-id={placed.id}
       className={
         "canvas__item" +
         (isWideWidget(placed.widget) ? " canvas__item--wide" : "") +
         (floating ? " canvas__item--dragging" : "") +
         (overTrash ? " canvas__item--trash" : "") +
-        (disposing ? " canvas__item--disposing" : "")
+        (disposing ? " canvas__item--disposing" : "") +
+        (merging ? " canvas__item--merging" : "") +
+        (mergeState ? ` canvas__item--merge-${mergeState}` : "")
       }
       style={style}
       onPointerDownCapture={() => onBringToFront(placed.id)}
     >
+      {mergeState && (
+        <p className="canvas__merge-hint" aria-hidden="true">
+          {t(mergeState === "ready" ? "canvas.mergeRelease" : "canvas.mergeFull", { max: MAX_GROUP_ITEMS })}
+        </p>
+      )}
       <WidgetCard
         widget={placed.widget}
         state={placed.state}
@@ -264,6 +344,18 @@ function PlacedWidgetView({
           onKeyDown,
         }}
         actions={
+          <>
+          {isGroup && (
+            <button
+              type="button"
+              className="widget__icon-btn widget__icon-btn--text"
+              onClick={() => onSplit(placed.id)}
+              aria-label={t("canvas.split", { title: placed.widget.title })}
+              title={t("canvas.splitHint")}
+            >
+              {t("canvas.splitShort")}
+            </button>
+          )}
           <button
             type="button"
             className="widget__icon-btn"
@@ -273,6 +365,7 @@ function PlacedWidgetView({
           >
             ×
           </button>
+          </>
         }
       />
     </div>

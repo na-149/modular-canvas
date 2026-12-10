@@ -15,6 +15,7 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
  *   admin_logs   … 表示するログのレベル
  *   admin_logins … 失敗したログインだけを表示
  *   admin_users  … タイトルだけ
+ *   group        … タイトルだけ（中のウィジェットの設定は、それぞれの ⚙ で変える）
  * サーバー（server/src/widgets.js の normalizeWidget）でも同じ決まりで確かめ直す。
  */
 
@@ -236,6 +237,7 @@ export default function WidgetSettings({ id, widget, onSave, onCancel }: WidgetS
       )}
 
       {draft.kind === "custom" && <p className="widget-settings__note">{t("widget.settingCustomNote")}</p>}
+      {draft.kind === "group" && <p className="widget-settings__note">{t("widget.settingGroupNote")}</p>}
 
       {draft.kind === "admin_logs" && (
         <Field label={t("widget.settingMinLevel")} htmlFor={`${uid}-level`}>

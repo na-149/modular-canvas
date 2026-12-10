@@ -12,6 +12,10 @@
  *   admin_logins … ログイン履歴（自動で更新）
  *   admin_users  … アカウントの概要（アカウントが増えると更新）
  * 中身は管理者用 API（/api/admin/...）から読むので、権限を外されたあとは表示されない。
+ *
+ * group は「まとめたウィジェット」。キャンバスでウィジェットを別のウィジェットに重ねて作る（AI は作らない）。
+ *   { kind: "group", title, items: [ウィジェット, ...] }   中身の状態は { parts: [それぞれの中身, ...] }
+ * group の中に group は入れない（まとめるときに平らにする）。
  */
 
 const USER_KINDS = ["clock", "timer", "memo", "todo", "counter", "custom"];
@@ -25,6 +29,9 @@ const MAX_MEMO = 2000;
 const MAX_TODO_ITEMS = 30;
 const MAX_TODO_ITEM = 100;
 const MAX_HTML = 30000;
+/** まとめたウィジェットに入れられる数 */
+export const MAX_GROUP_ITEMS = 6;
+export const GROUP_KIND = "group";
 
 /** AI に渡す道具。管理者には管理ウィジェットも作れる形で渡す */
 export function widgetTool({ admin = false } = {}) {
@@ -185,6 +192,7 @@ export function normalizeWidget(args, { admin = false } = {}) {
  * キャンバスに置くときに使う。画面から届く値は信用せず、AI から届いたときと同じ決まりで直す。
  */
 export function normalizeClientWidget(widget, options) {
+  if (widget?.kind === GROUP_KIND) return normalizeGroup(widget, options);
   let result;
   if (widget?.kind === "timer") {
     const seconds = Number(widget.seconds);
@@ -195,10 +203,27 @@ export function normalizeClientWidget(widget, options) {
   return result && withoutUndefined(result);
 }
 
+/** まとめたウィジェットを確かめる。中身は 2〜MAX_GROUP_ITEMS 個で、group は入れられない */
+function normalizeGroup(widget, options) {
+  if (!Array.isArray(widget.items) || widget.items.length < 2 || widget.items.length > MAX_GROUP_ITEMS) return null;
+  const items = [];
+  for (const item of widget.items) {
+    if (item?.kind === GROUP_KIND) return null;
+    const normalized = normalizeClientWidget(item, options);
+    if (!normalized) return null;
+    items.push(normalized);
+  }
+  return { kind: GROUP_KIND, title: clip(widget.title, MAX_TITLE) || GROUP_KIND, items };
+}
+
 /** 省略した項目（undefined）を取り除く。保存する JSON と、お気に入りの同じ／違うの判定をそろえるため */
 const withoutUndefined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
 export const isAdminKind = (kind) => ADMIN_KINDS.includes(kind);
+
+/** 管理者だけが使えるウィジェットか（まとめたものは、中に管理ウィジェットが 1 つでもあれば） */
+export const needsAdmin = (widget) =>
+  isAdminKind(widget?.kind) || (widget?.kind === GROUP_KIND && Array.isArray(widget.items) && widget.items.some((i) => isAdminKind(i?.kind)));
 
 const MAX_STATE_MEMO = 5000;
 const MAX_STATE_TODO_ITEMS = 100;
@@ -206,9 +231,15 @@ const MAX_STATE_TODO_ITEMS = 100;
 /**
  * 使っているうちに変わる中身（メモの文・ToDo の項目・カウンターの値）を確かめる。
  * 中身を持たない種類は null。おかしな値は undefined（受け付けない）。
+ * group のときは widget（まとめたウィジェット）も渡す。中身ごとに確かめ、おかしいものは null（最初の中身）にする。
  */
-export function normalizeWidgetState(kind, state) {
+export function normalizeWidgetState(kind, state, widget) {
   switch (kind) {
+    case GROUP_KIND: {
+      const items = Array.isArray(widget?.items) ? widget.items : [];
+      if (!Array.isArray(state?.parts)) return undefined;
+      return { parts: items.map((item, i) => (state.parts[i] == null ? null : normalizeWidgetState(item.kind, state.parts[i]) ?? null)) };
+    }
     case "memo":
       return typeof state?.text === "string" ? { text: state.text.slice(0, MAX_STATE_MEMO) } : undefined;
     case "todo": {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CanvasError, listWidgets, PlacedWidget, placeWidget, removeWidget, updateWidget } from "../../api/canvas";
+import { CanvasError, combineWidgets, listWidgets, PlacedWidget, placeWidget, removeWidget, splitWidget, updateWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 
@@ -16,6 +16,7 @@ export function canvasErrorKey(err: unknown): MessageKey {
   if (err instanceof CanvasError) {
     if (err.code === "too_many_widgets") return "canvas.errorTooMany";
     if (err.code === "admin_only") return "canvas.errorAdminOnly";
+    if (err.code === "too_many_parts") return "canvas.errorTooManyParts";
     if (err.code === "network") return "common.networkError";
   }
   return "canvas.errorFailed";
@@ -80,6 +81,18 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
       updateWidget(token, id, { state: pending.state }).catch(fail);
     },
     [token, fail],
+  );
+
+  /** 保存を待っている中身があれば、保存し終わるまで待つ（まとめる・分けるの前に。サーバーの中身を使うので） */
+  const saveStateNow = useCallback(
+    async (id: string) => {
+      const pending = pendingStates.current.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingStates.current.delete(id);
+      await updateWidget(token, id, { state: pending.state });
+    },
+    [token],
   );
 
   // 画面を離れるときは、保存を待っている中身を送ってしまう
@@ -176,6 +189,41 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [token, fail],
   );
 
+  /**
+   * source を target に重ねて 1 枚にまとめる（target の場所に残る）。
+   * source は画面からすぐに消し、まとめられなかったら元に戻す。
+   */
+  const combine = useCallback(
+    async (sourceId: string, targetId: string, title: string) => {
+      const source = widgetsRef.current.find((w) => w.id === sourceId);
+      if (!source || !widgetsRef.current.some((w) => w.id === targetId)) return;
+      setWidgets((prev) => prev.filter((w) => w.id !== sourceId));
+      try {
+        await Promise.all([saveStateNow(sourceId), saveStateNow(targetId)]);
+        const combined = await combineWidgets(token, sourceId, targetId, title);
+        setWidgets((prev) => prev.map((w) => (w.id === targetId ? combined : w)));
+      } catch (err) {
+        setWidgets((prev) => (prev.some((w) => w.id === sourceId) ? prev : [...prev, source]));
+        fail(err);
+      }
+    },
+    [token, fail, saveStateNow],
+  );
+
+  /** まとめたものを 1 つずつに戻す（1 つ目はまとめていた場所、残りはその右に並べる） */
+  const split = useCallback(
+    async (id: string) => {
+      try {
+        await saveStateNow(id);
+        const parts = await splitWidget(token, id);
+        setWidgets((prev) => [...prev.filter((w) => w.id !== id), ...parts]);
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [token, fail, saveStateNow],
+  );
+
   /** 削除する（確かめずにすぐ消し、少しのあいだ「元に戻す」を出す） */
   const remove = useCallback(
     (id: string) => {
@@ -225,5 +273,21 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     return !!hit && !!canvasRef.current?.contains(hit);
   }, []);
 
-  return { widgets, error, canvasRef, place, isCanvasPoint, bringToFront, move, changeState, changeWidget, remove, removed, undoRemove, dismissUndo };
+  return {
+    widgets,
+    error,
+    canvasRef,
+    place,
+    isCanvasPoint,
+    bringToFront,
+    move,
+    changeState,
+    changeWidget,
+    combine,
+    split,
+    remove,
+    removed,
+    undoRemove,
+    dismissUndo,
+  };
 }

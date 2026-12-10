@@ -283,3 +283,50 @@
   color: var(--c-brand);
   border-color: var(--c-brand);
 }
+
+/* ほかのウィジェットに重ねているとき（離すと 1 枚にまとまる） */
+.canvas__item--merging {
+  opacity: 0.8;
+  transform: scale(0.92);
+}
+
+.canvas__item--merge-ready .widget {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 3px;
+  background-image: linear-gradient(var(--c-brand-soft), var(--c-brand-soft));
+}
+
+/* まとめると数が多すぎるとき */
+.canvas__item--merge-full .widget {
+  outline: 2px dashed var(--c-danger);
+  outline-offset: 3px;
+}
+
+.canvas__merge-hint {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--c-brand);
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.canvas__item--merge-full .canvas__merge-hint {
+  color: var(--c-danger);
+  border-color: var(--c-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas__item--merging {
+    transform: none;
+  }
+}

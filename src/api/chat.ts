@@ -15,7 +15,7 @@ export interface ChatMessage {
  * AI が作ったウィジェット（server/src/widgets.js の normalizeWidget と同じ形）。
  * ? の付いた項目はウィジェットの設定（⚙）で変えるもので、省略したときは Widgets.tsx の既定値になる。
  */
-export type Widget =
+export type PartWidget =
   | { kind: "clock"; title: string; timeZone?: string; showSeconds?: boolean; hour12?: boolean; showDate?: boolean }
   | { kind: "timer"; title: string; seconds: number; sound?: boolean }
   | { kind: "memo"; title: string; text: string; fontSize?: "small" | "medium" | "large" }
@@ -27,15 +27,26 @@ export type Widget =
   | { kind: "admin_logins"; title: string; onlyFailures: boolean }
   | { kind: "admin_users"; title: string };
 
+/** まとめたウィジェット（キャンバスで重ねて作る。中に group は入らない） */
+export interface GroupWidget {
+  kind: "group";
+  title: string;
+  items: PartWidget[];
+}
+
+export type Widget = PartWidget | GroupWidget;
+
 /**
  * 使っているうちに変わるウィジェットの中身（キャンバスに置くと保存される）。
- *   memo → { text } / todo → { items } / counter → { value } / それ以外 → null
+ *   memo → { text } / todo → { items } / counter → { value } / group → { parts } / それ以外 → null
  */
 export interface TodoEntry {
   text: string;
   done: boolean;
 }
-export type WidgetState = { text: string } | { items: TodoEntry[] } | { value: number } | null;
+export type PartState = { text: string } | { items: TodoEntry[] } | { value: number } | null;
+/** まとめたウィジェットは、中のそれぞれの中身を parts に並べる */
+export type WidgetState = PartState | { parts: PartState[] };
 
 export interface StreamHandlers {
   onText: (text: string) => void;

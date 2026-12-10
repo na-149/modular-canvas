@@ -766,3 +766,56 @@
     transition: none;
   }
 }
+
+/* ===== まとめたウィジェット（中のウィジェットを上から順に並べる） ===== */
+
+.widget-group {
+  display: grid;
+  margin: -12px; /* 区切り線を端まで引く */
+}
+
+.widget-group__part {
+  padding: 10px 12px 12px;
+}
+
+.widget-group__part + .widget-group__part {
+  border-top: 1px dashed var(--c-border-strong);
+}
+
+.widget-group__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.widget-group__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* AI が作ったもの（枠）は端まで広げる */
+.widget-group__part--custom {
+  padding-bottom: 0;
+}
+
+.widget-group__part--custom .widget-custom {
+  margin: 0 -12px;
+  width: calc(100% + 24px);
+}
+
+/* 見出しの文字のボタン（「分ける」） */
+.widget__icon-btn--text {
+  width: auto;
+  margin-right: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 999px;
+}

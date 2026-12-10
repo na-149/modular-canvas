@@ -1,5 +1,5 @@
 import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { TodoEntry, Widget, WidgetState } from "../../api/chat";
+import type { GroupWidget as GroupWidgetData, PartState, PartWidget, TodoEntry, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { FavoriteButton } from "../Favorites/favorites";
@@ -15,6 +15,8 @@ import WidgetSettings from "./WidgetSettings";
  *
  * 見出しの ⚙ でウィジェットごとの設定（タイトル・タイマーの時間・時計のタイムゾーンなど）を変えられる。
  * 変えた設定は onWidgetChange で呼び出し側に渡す（キャンバスではサーバーに保存する）。
+ *
+ * group（まとめたウィジェット）は、中のウィジェットを上から順に並べる。中身も設定も 1 つずつ別に持つ。
  */
 interface WidgetCardProps {
   widget: Widget;
@@ -73,7 +75,7 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
             <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
           </div>
         ) : (
-          <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
+          <WidgetBody widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />
         )}
       </div>
     </section>
@@ -100,10 +102,15 @@ export const KIND_LABEL: Record<Widget["kind"], MessageKey> = {
   todo: "widget.kindTodo",
   counter: "widget.kindCounter",
   custom: "widget.kindCustom",
+  group: "widget.kindGroup",
 };
 
 /** 作られたときの中身 */
 export function initialWidgetState(widget: Widget): WidgetState {
+  return widget.kind === "group" ? { parts: widget.items.map(initialPartState) } : initialPartState(widget);
+}
+
+function initialPartState(widget: PartWidget): PartState {
   switch (widget.kind) {
     case "memo":
       return { text: widget.text };
@@ -116,8 +123,15 @@ export function initialWidgetState(widget: Widget): WidgetState {
   }
 }
 
-function WidgetBody({ widget, state, onStateChange }: Pick<WidgetCardProps, "widget" | "state" | "onStateChange">) {
+function WidgetBody({
+  widget,
+  state,
+  onStateChange,
+  onWidgetChange,
+}: Pick<WidgetCardProps, "widget" | "state" | "onStateChange" | "onWidgetChange">) {
   switch (widget.kind) {
+    case "group":
+      return <GroupWidget widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />;
     case "clock":
       return (
         <ClockWidget
@@ -177,6 +191,92 @@ export function describeWidget(widget: Widget): string {
             ? `, time zone ${widget.timeZone}`
             : "";
   return `[Created a ${widget.kind} widget "${widget.title}"${detail}]`;
+}
+
+/* ---------- まとめたウィジェット ---------- */
+
+function GroupWidget({
+  widget,
+  state,
+  onStateChange,
+  onWidgetChange,
+}: {
+  widget: GroupWidgetData;
+  state: WidgetState;
+  onStateChange: (state: WidgetState) => void;
+  onWidgetChange?: (widget: Widget) => void;
+}) {
+  const parts = state && "parts" in state ? state.parts : [];
+  const partState = (i: number) => parts[i] ?? initialPartState(widget.items[i]);
+  return (
+    <div className="widget-group">
+      {widget.items.map((item, i) => (
+        <GroupPart
+          // 種類が同じ並びのあいだは、タイマーの残り時間などを持ち越す
+          key={`${i}-${item.kind}`}
+          item={item}
+          state={partState(i)}
+          onStateChange={(next) =>
+            onStateChange({ parts: widget.items.map((it, j) => (j === i ? (next as PartState) : partState(j))) })
+          }
+          onWidgetChange={
+            onWidgetChange &&
+            ((next) => onWidgetChange({ ...widget, items: widget.items.map((it, j) => (j === i ? (next as PartWidget) : it)) }))
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+function GroupPart({
+  item,
+  state,
+  onStateChange,
+  onWidgetChange,
+}: {
+  item: PartWidget;
+  state: PartState;
+  onStateChange: (state: WidgetState) => void;
+  onWidgetChange?: (widget: Widget) => void;
+}) {
+  const { t } = usePreferences();
+  const [editing, setEditing] = useState(false);
+  const settingsId = useId();
+  return (
+    <section className={`widget-group__part widget-group__part--${item.kind}`} aria-label={item.title}>
+      <div className="widget-group__head">
+        <span className="widget-group__title">{item.title}</span>
+        <span className="widget__kind">{t(KIND_LABEL[item.kind])}</span>
+        {onWidgetChange && (
+          <button
+            type="button"
+            className={`widget__icon-btn${editing ? " widget__icon-btn--active" : ""}`}
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            aria-controls={settingsId}
+            aria-label={t("widget.settingsLabel", { title: item.title })}
+            title={t("widget.settings")}
+          >
+            <GearIcon />
+          </button>
+        )}
+      </div>
+      {editing && onWidgetChange ? (
+        <WidgetSettings
+          id={settingsId}
+          widget={item}
+          onSave={(next) => {
+            onWidgetChange(next);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <WidgetBody widget={item} state={state} onStateChange={onStateChange} />
+      )}
+    </section>
+  );
 }
 
 /* ---------- 時計 ---------- */
@@ -516,4 +616,5 @@ function CustomWidget({ html, title }: { html: string; title: string }) {
 }
 
 /** キャンバスで広めに出す種類 */
-export const isWideWidget = (widget: Widget) => widget.kind === "admin_logs" || widget.kind === "admin_logins";
+export const isWideWidget = (widget: Widget): boolean =>
+  widget.kind === "group" ? widget.items.some(isWideWidget) : widget.kind === "admin_logs" || widget.kind === "admin_logins";

@@ -12,7 +12,7 @@ export interface PlacedWidget {
   z: number;
 }
 
-/** code の例: login_required / too_many_widgets / too_many_favorites / invalid_widget / invalid_state / not_found / failed / network */
+/** code の例: login_required / too_many_widgets / too_many_parts / too_many_favorites / invalid_widget / invalid_state / not_found / failed / network */
 export class CanvasError extends Error {
   constructor(
     public readonly code: string,
@@ -57,6 +57,14 @@ export const updateWidget = (
 ) => call<{ widget: PlacedWidget }>(token, "PATCH", `/widgets/${id}`, change).then((r) => r.widget);
 
 export const removeWidget = (token: string, id: string) => call<void>(token, "DELETE", `/widgets/${id}`);
+
+/** source を target に入れて 1 枚にまとめる（target の場所に残る）。title はまとめたものの名前（target がもうまとめたものなら使わない） */
+export const combineWidgets = (token: string, sourceId: string, targetId: string, title: string) =>
+  call<{ widget: PlacedWidget }>(token, "POST", "/widgets/combine", { sourceId, targetId, title }).then((r) => r.widget);
+
+/** まとめたものを 1 つずつのウィジェットに戻す */
+export const splitWidget = (token: string, id: string) =>
+  call<{ widgets: PlacedWidget[] }>(token, "POST", `/widgets/${id}/split`).then((r) => r.widgets);
 
 /* ---------- お気に入り ---------- */
 

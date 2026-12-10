@@ -5,6 +5,8 @@
  *   POST   /api/canvas/widgets       置く        { widget, state?, x, y }
  *   PATCH  /api/canvas/widgets/:id   動かす・中身や設定を保存する { x?, y?, front?, state?, widget? }（front: true で一番手前へ。widget は設定を変えたウィジェット）
  *   DELETE /api/canvas/widgets/:id   取り除く
+ *   POST   /api/canvas/widgets/combine    まとめる { sourceId, targetId, title? }（source を target に入れて 1 枚にする）
+ *   POST   /api/canvas/widgets/:id/split  まとめたものを分ける（1 つずつのウィジェットに戻す）
  *
  *   GET    /api/canvas/favorites     お気に入りに登録したウィジェット（新しい順）
  *   POST   /api/canvas/favorites     登録する { widget, state? }（同じウィジェットはもう一度登録しても 1 つのまま）
@@ -17,11 +19,11 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { log } from "./logger.js";
-import { isAdminKind, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+import { GROUP_KIND, MAX_GROUP_ITEMS, needsAdmin, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
 import { userIsAdmin } from "./admin.js";
 
 /** サイト管理ウィジェットなら、今も管理者かを DB で確かめる（それ以外は確かめずに通す） */
-const allowedKind = async (req) => !isAdminKind(req.body?.widget?.kind) || (await userIsAdmin(req.userId));
+const allowedKind = async (req) => !needsAdmin(req.body?.widget) || (await userIsAdmin(req.userId));
 
 /** 1 人が置けるウィジェットの数 */
 const MAX_WIDGETS = 50;
@@ -62,6 +64,47 @@ const toClient = (row) => ({
   z: row.z,
 });
 
+/** 分けたときに横に並べる間隔（px）。幅は画面（Canvas.css の .canvas__item）と合わせる */
+const SPLIT_GAP = 16;
+const widgetWidth = (widget) => (widget.kind === "admin_logs" || widget.kind === "admin_logins" ? 420 : 300);
+
+/** 画面に返すエラー（status と code を持つ） */
+function httpError(status, code, message) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+/** 1 つの接続でまとめて変更する（途中で失敗したら全部取り消す） */
+async function inTransaction(work) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await work(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+/** 行のウィジェットを、中身の並び（まとめたものはその中身、ほかは自分 1 つ）にする */
+function partsOf(row) {
+  const widget = parseJson(row.widget);
+  const state = parseJson(row.state);
+  if (widget.kind === GROUP_KIND) {
+    return { items: widget.items, parts: widget.items.map((_, i) => state?.parts?.[i] ?? null) };
+  }
+  return { items: [widget], parts: [state ?? null] };
+}
+
+/** まとめたウィジェットの設定を変えるとき、中の種類と並びが同じか（ほかの種類はいつも true） */
+function sameParts(a, b) {
+  if (b.kind !== GROUP_KIND) return true;
+  return Array.isArray(a?.items) && a.items.length === b.items.length && a.items.every((item, i) => item?.kind === b.items[i].kind);
+}
+
 const toFavorite = (row) => ({ id: String(row.id), widget: parseJson(row.widget), state: parseJson(row.state) });
 
 export function canvasRouter(jwtSecret) {
@@ -96,7 +139,7 @@ export function canvasRouter(jwtSecret) {
     if (!(await allowedKind(req))) return res.status(403).json({ code: "admin_only", message: "管理者だけが置けるウィジェットです" });
     const widget = normalizeClientWidget(req.body?.widget, { admin: true });
     if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
-    const state = req.body.state === undefined ? null : normalizeWidgetState(widget.kind, req.body.state);
+    const state = req.body.state === undefined ? null : normalizeWidgetState(widget.kind, req.body.state, widget);
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
     const x = clampPosition(isNumber(req.body.x) ? req.body.x : 0);
     const y = clampPosition(isNumber(req.body.y) ? req.body.y : 0);
@@ -133,20 +176,27 @@ export function canvasRouter(jwtSecret) {
       if (!row) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
 
       const current = parseJson(row.widget);
+      let next = current; // 中身を確かめるときに使う、変更後のウィジェット
       const sets = [];
       const params = [];
       if (body.widget !== undefined) {
-        // 設定の変更。種類は変えられない。管理ウィジェットは今も管理者のときだけ
-        if (body.widget?.kind !== current.kind) {
+        // 設定の変更。種類は変えられない（まとめたものは、中の種類と並びも）。管理ウィジェットは今も管理者のときだけ
+        if (body.widget?.kind !== current.kind || !sameParts(body.widget, current)) {
           return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの種類は変えられません" });
         }
-        if (isAdminKind(current.kind) && !(await userIsAdmin(req.userId))) {
+        if (needsAdmin(current) && !(await userIsAdmin(req.userId))) {
           return res.status(403).json({ code: "admin_only", message: "管理者だけが変更できるウィジェットです" });
         }
         const widget = normalizeClientWidget(body.widget, { admin: true });
         if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
         // AI が書いた HTML は設定では変えられない
         if (widget.kind === "custom") widget.html = current.html;
+        if (widget.kind === GROUP_KIND) {
+          widget.items.forEach((item, i) => {
+            if (item.kind === "custom") item.html = current.items[i].html;
+          });
+        }
+        next = widget;
         sets.push("widget = ?");
         params.push(JSON.stringify(widget));
       }
@@ -159,7 +209,7 @@ export function canvasRouter(jwtSecret) {
         params.push(clampPosition(body.y));
       }
       if (body.state !== undefined) {
-        const state = normalizeWidgetState(current.kind, body.state);
+        const state = normalizeWidgetState(next.kind, body.state, next);
         if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
         sets.push("state = ?");
         params.push(state === null ? null : JSON.stringify(state));
@@ -177,6 +227,103 @@ export function canvasRouter(jwtSecret) {
       const [[updated]] = await query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id = ?", [id]);
       res.json({ widget: toClient(updated) });
     } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/widgets/combine", async (req, res, next) => {
+    const sourceId = Number(req.body?.sourceId);
+    const targetId = Number(req.body?.targetId);
+    if (!Number.isSafeInteger(sourceId) || !Number.isSafeInteger(targetId) || sourceId === targetId) {
+      return res.status(400).json({ code: "invalid_widget", message: "まとめるウィジェットが正しくありません" });
+    }
+    try {
+      const updated = await inTransaction(async (conn) => {
+        const [rows] = await conn.query({
+          sql: "SELECT id, widget, state FROM canvas_widgets WHERE user_id = ? AND id IN (?, ?) FOR UPDATE",
+          timeout: DB_TIMEOUT_MS,
+        }, [req.userId, sourceId, targetId]);
+        const source = rows.find((r) => Number(r.id) === sourceId);
+        const target = rows.find((r) => Number(r.id) === targetId);
+        if (!source || !target) throw httpError(404, "not_found", "ウィジェットが見つかりません");
+
+        const a = partsOf(target);
+        const b = partsOf(source);
+        const items = [...a.items, ...b.items];
+        if (items.length > MAX_GROUP_ITEMS) {
+          throw httpError(409, "too_many_parts", `まとめられるのは ${MAX_GROUP_ITEMS} 個までです`);
+        }
+        const targetWidget = parseJson(target.widget);
+        const title = targetWidget.kind === GROUP_KIND ? targetWidget.title : req.body?.title;
+        const widget = normalizeClientWidget({ kind: GROUP_KIND, title, items }, { admin: true });
+        if (!widget) throw httpError(400, "invalid_widget", "ウィジェットの形が正しくありません");
+        if (needsAdmin(widget) && !(await userIsAdmin(req.userId))) {
+          throw httpError(403, "admin_only", "管理者だけが使えるウィジェットです");
+        }
+        const state = normalizeWidgetState(GROUP_KIND, { parts: [...a.parts, ...b.parts] }, widget);
+
+        const [[{ maxZ }]] = await conn.query("SELECT COALESCE(MAX(z), 0) AS maxZ FROM canvas_widgets WHERE user_id = ?", [req.userId]);
+        await conn.query(
+          "UPDATE canvas_widgets SET widget = ?, state = ?, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
+          [JSON.stringify(widget), JSON.stringify(state), Number(maxZ) + 1, targetId],
+        );
+        await conn.query("DELETE FROM canvas_widgets WHERE id = ?", [sourceId]);
+        const [[row]] = await conn.query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id = ?", [targetId]);
+        return row;
+      });
+      log.info(`ウィジェットをまとめました: ユーザー番号 ${req.userId}`);
+      res.json({ widget: toClient(updated) });
+    } catch (err) {
+      if (err.status) return res.status(err.status).json({ code: err.code, message: err.message });
+      next(err);
+    }
+  });
+
+  router.post("/widgets/:id/split", async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id)) return res.status(404).json({ code: "not_found", message: "ウィジェットが見つかりません" });
+    try {
+      const rows = await inTransaction(async (conn) => {
+        const [[group]] = await conn.query({
+          sql: "SELECT id, widget, state, x, y FROM canvas_widgets WHERE id = ? AND user_id = ? FOR UPDATE",
+          timeout: DB_TIMEOUT_MS,
+        }, [id, req.userId]);
+        if (!group) throw httpError(404, "not_found", "ウィジェットが見つかりません");
+        const { items, parts } = partsOf(group);
+        if (parseJson(group.widget).kind !== GROUP_KIND) throw httpError(400, "not_group", "まとめたウィジェットではありません");
+
+        const [[{ count, maxZ }]] = await conn.query(
+          "SELECT COUNT(*) AS count, COALESCE(MAX(z), 0) AS maxZ FROM canvas_widgets WHERE user_id = ?",
+          [req.userId],
+        );
+        if (count - 1 + items.length > MAX_WIDGETS) {
+          throw httpError(409, "too_many_widgets", `キャンバスに置けるのは ${MAX_WIDGETS} 個までです`);
+        }
+        // 1 つ目はまとめていた場所に、残りはその右へ重ならないように並べる
+        const toJson = (v) => (v == null ? null : JSON.stringify(v));
+        await conn.query("UPDATE canvas_widgets SET widget = ?, state = ?, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [
+          JSON.stringify(items[0]),
+          toJson(parts[0]),
+          Number(maxZ) + 1,
+          id,
+        ]);
+        const ids = [id];
+        let x = group.x;
+        for (let i = 1; i < items.length; i++) {
+          x += widgetWidth(items[i - 1]) + SPLIT_GAP;
+          const [result] = await conn.query(
+            "INSERT INTO canvas_widgets (user_id, widget, state, x, y, z) VALUES (?, ?, ?, ?, ?, ?)",
+            [req.userId, JSON.stringify(items[i]), toJson(parts[i]), clampPosition(x), group.y, Number(maxZ) + 1 + i],
+          );
+          ids.push(result.insertId);
+        }
+        const [placed] = await conn.query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id IN (?) ORDER BY z, id", [ids]);
+        return placed;
+      });
+      log.info(`まとめたウィジェットを分けました: ユーザー番号 ${req.userId}（${rows.length} 個）`);
+      res.json({ widgets: rows.map(toClient) });
+    } catch (err) {
+      if (err.status) return res.status(err.status).json({ code: err.code, message: err.message });
       next(err);
     }
   });
@@ -210,7 +357,7 @@ export function canvasRouter(jwtSecret) {
     if (!(await allowedKind(req))) return res.status(403).json({ code: "admin_only", message: "管理者だけが登録できるウィジェットです" });
     const widget = normalizeClientWidget(req.body?.widget, { admin: true });
     if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
-    const state = req.body.state == null ? null : normalizeWidgetState(widget.kind, req.body.state);
+    const state = req.body.state == null ? null : normalizeWidgetState(widget.kind, req.body.state, widget);
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
     const key = widgetKey(widget);
 
