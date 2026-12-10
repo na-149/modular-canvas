@@ -17,7 +17,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { log } from "./logger.js";
-import { ADMIN_WIDGET_PROMPT, NON_ADMIN_WIDGET_PROMPT, normalizeWidget, WIDGET_PROMPT, widgetTool } from "./widgets.js";
+import { ADMIN_WIDGET_PROMPT, NON_ADMIN_WIDGET_PROMPT, normalizeChoices, normalizeWidget, WIDGET_PROMPT, widgetTool } from "./widgets.js";
 import { userIsAdmin } from "./admin.js";
 
 /**
@@ -297,6 +297,7 @@ export function chatRouter(jwtSecret) {
       let usage;
       let produced = false; // 文かウィジェットを 1 つでも送ったか
       const widgets = [];
+      let askedChoices = false;
       for (let next = first; !next.done; next = await iterator.next()) {
         const chunk = next.value;
         if (chunk.promptFeedback?.blockReason) blocked = true;
@@ -321,6 +322,16 @@ export function chatRouter(jwtSecret) {
             widgets.push(widget.kind);
             produced = true;
           }
+          // どれのことか分からなかったので、候補から選んでもらう（1 回の返事で 1 つだけ）
+          if (part.functionCall?.name === "ask_choices" && !askedChoices) {
+            const choices = normalizeChoices(part.functionCall.args);
+            if (!choices) continue;
+            firstOutputMs ??= Date.now() - startedAt;
+            start();
+            send({ type: "choices", ...choices });
+            askedChoices = true;
+            produced = true;
+          }
         }
       }
 
@@ -332,7 +343,7 @@ export function chatRouter(jwtSecret) {
       log.info(
         `AI チャット: ${req.username}（${model}、最初の返事まで ${firstOutputMs ?? "?"} ms・全体 ${Date.now() - startedAt} ms、` +
           `入力 ${usage?.promptTokenCount ?? "?"} / 考えた ${usage?.thoughtsTokenCount ?? 0} / 出力 ${usage?.candidatesTokenCount ?? "?"} トークン` +
-          `${widgets.length ? `、ウィジェット ${widgets.join("・")}` : ""}）`,
+          `${widgets.length ? `、ウィジェット ${widgets.join("・")}` : ""}${askedChoices ? "、候補から選んでもらう" : ""}）`,
       );
     } catch (err) {
       if (controller.signal.aborted || res.destroyed) return; // 利用者が止めた

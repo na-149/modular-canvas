@@ -66,7 +66,7 @@ const toClient = (row) => ({
 
 /** 分けたときに横に並べる間隔（px）。幅は画面（Canvas.css の .canvas__item）と合わせる */
 const SPLIT_GAP = 16;
-const widgetWidth = (widget) => (widget.kind === "admin_logs" || widget.kind === "admin_logins" ? 420 : 300);
+const widgetWidth = (widget) => (widget.kind === "admin_logs" || widget.kind === "admin_logins" ? 420 : widget.kind === "custom" ? 360 : 300);
 
 /** 画面に返すエラー（status と code を持つ） */
 function httpError(status, code, message) {

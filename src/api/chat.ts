@@ -38,19 +38,27 @@ export type Widget = PartWidget | GroupWidget;
 
 /**
  * 使っているうちに変わるウィジェットの中身（キャンバスに置くと保存される）。
- *   memo → { text } / todo → { items } / counter → { value } / group → { parts } / それ以外 → null
+ *   memo → { text } / todo → { items } / counter → { value } / custom → { data }（AI が書いた HTML が保存した値）
+ *   group → { parts } / それ以外 → null
  */
 export interface TodoEntry {
   text: string;
   done: boolean;
 }
-export type PartState = { text: string } | { items: TodoEntry[] } | { value: number } | null;
+export type PartState = { text: string } | { items: TodoEntry[] } | { value: number } | { data: unknown } | null;
 /** まとめたウィジェットは、中のそれぞれの中身を parts に並べる */
 export type WidgetState = PartState | { parts: PartState[] };
+
+/** AI が「どれのことですか？」と聞くときの候補（2〜3 個） */
+export interface Choices {
+  question: string;
+  options: string[];
+}
 
 export interface StreamHandlers {
   onText: (text: string) => void;
   onWidget: (widget: Widget) => void;
+  onChoices: (choices: Choices) => void;
 }
 
 /**
@@ -70,6 +78,7 @@ export class ChatError extends Error {
 type StreamEvent =
   | { type: "text"; text: string }
   | { type: "widget"; widget: Widget }
+  | ({ type: "choices" } & Choices)
   | { type: "done" }
   | { type: "error"; code: string };
 
@@ -105,6 +114,7 @@ export async function streamChat(
     const event = JSON.parse(line) as StreamEvent;
     if (event.type === "text") handlers.onText(event.text);
     else if (event.type === "widget") handlers.onWidget(event.widget);
+    else if (event.type === "choices") handlers.onChoices({ question: event.question, options: event.options });
     else if (event.type === "error") throw new ChatError(event.code, res.status);
     else finished = true;
   };

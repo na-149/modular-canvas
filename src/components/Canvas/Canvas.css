@@ -330,3 +330,8 @@
     transform: none;
   }
 }
+
+/* AI が作ったもの（自由な HTML）は、入力欄が窮屈にならないよう少し広めに出す */
+.canvas__item--custom {
+  width: 360px;
+}

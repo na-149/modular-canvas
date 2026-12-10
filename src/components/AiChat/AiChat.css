@@ -819,3 +819,59 @@
   border: 1px solid var(--c-border-strong);
   border-radius: 999px;
 }
+
+/* AI が「どれのことですか？」と聞いたときの候補（押すとその文で返事する） */
+.ai-chat__choices {
+  display: grid;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+}
+
+.ai-chat__choices-question {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-chat__choices-options {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-chat__choice {
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ai-chat__choice:hover:not(:disabled) {
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+  border-color: var(--c-brand);
+}
+
+.ai-chat__choice:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+.ai-chat__choice:disabled {
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+.ai-chat__choices-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}

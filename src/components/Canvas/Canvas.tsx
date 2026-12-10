@@ -3,7 +3,7 @@ import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import WidgetCard, { isWideWidget } from "../AiChat/Widgets";
+import WidgetCard, { hasCustomWidget, isWideWidget } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
 import "./Canvas.css";
 
@@ -312,7 +312,7 @@ function PlacedWidgetView({
       data-widget-id={placed.id}
       className={
         "canvas__item" +
-        (isWideWidget(placed.widget) ? " canvas__item--wide" : "") +
+        (isWideWidget(placed.widget) ? " canvas__item--wide" : hasCustomWidget(placed.widget) ? " canvas__item--custom" : "") +
         (floating ? " canvas__item--dragging" : "") +
         (overTrash ? " canvas__item--trash" : "") +
         (disposing ? " canvas__item--disposing" : "") +

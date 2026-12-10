@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import { ChatError, ChatMessage, streamChat, Widget, WidgetState } from "../../api/chat";
+import { ChatError, ChatMessage, Choices, streamChat, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import ChatWidgetItem, { CanvasDropTarget, ViewportPoint } from "./ChatWidgetItem";
@@ -31,6 +31,8 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   widgets: ChatWidget[];
+  /** AI が「どれのことですか？」と聞いたときの候補。押すとその文で返事する */
+  choices?: Choices;
 }
 
 const ERROR_KEYS: Record<string, MessageKey> = {
@@ -49,11 +51,17 @@ const MAX_CHARS = 4000;
 /** 空のときに出す、頼み方の例 */
 const EXAMPLES: MessageKey[] = ["chat.example1", "chat.example2", "chat.example3"];
 
-/** サーバーに送る形にする（ウィジェットは短い説明に置き換える） */
+/** サーバーに送る形にする（ウィジェットと候補は短い説明に置き換える） */
 const toApi = (messages: Message[]): ChatMessage[] =>
   messages.map((m) => ({
     role: m.role,
-    content: [m.content.trim(), ...m.widgets.map((w) => describeWidget(w.widget))].filter(Boolean).join("\n"),
+    content: [
+      m.content.trim(),
+      ...m.widgets.map((w) => describeWidget(w.widget)),
+      m.choices ? `[Asked the user to choose: ${m.choices.question} Options: ${m.choices.options.join(" / ")}]` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
   }));
 
 /**
@@ -87,7 +95,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDr
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages.length, lastMessage?.content, lastMessage?.widgets.length, error, open]);
+  }, [messages.length, lastMessage?.content, lastMessage?.widgets.length, lastMessage?.choices, error, open]);
 
   // 画面を離れるときは問い合わせを止める
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -129,6 +137,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDr
               ...m,
               widgets: [...m.widgets, { widget, state: initialWidgetState(widget) }],
             })),
+          onChoices: (choices) => updateReply((m) => ({ ...m, choices })),
         },
         controller.signal,
       );
@@ -227,7 +236,8 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDr
             )}
 
             {messages.map((m, i) => {
-              const waiting = streaming && i === messages.length - 1 && !m.content && m.widgets.length === 0;
+              const last = i === messages.length - 1;
+              const waiting = streaming && last && !m.content && m.widgets.length === 0 && !m.choices;
               return (
                 <div key={m.id} className={`ai-chat__turn ai-chat__turn--${m.role}`}>
                   {(m.content || waiting) && (
@@ -253,6 +263,26 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDr
                       onDraggingChange={setDragging}
                     />
                   ))}
+                  {m.choices && (
+                    <div className="ai-chat__choices" role="group" aria-label={m.choices.question}>
+                      <p className="ai-chat__choices-question">{m.choices.question}</p>
+                      <div className="ai-chat__choices-options">
+                        {m.choices.options.map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            className="ai-chat__choice"
+                            onClick={() => send(option)}
+                            // 答えたあと（次の会話が始まったあと）は押せない
+                            disabled={!last || streaming}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                      {last && !streaming && <p className="ai-chat__choices-hint">{t("chat.choicesHint")}</p>}
+                    </div>
+                  )}
                 </div>
               );
             })}

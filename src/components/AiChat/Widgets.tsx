@@ -1,4 +1,4 @@
-import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { GroupWidget as GroupWidgetData, PartState, PartWidget, TodoEntry, Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
@@ -168,7 +168,14 @@ function WidgetBody({
       );
     }
     case "custom":
-      return <CustomWidget html={widget.html} title={widget.title} />;
+      return (
+        <CustomWidget
+          html={widget.html}
+          title={widget.title}
+          data={state && "data" in state ? state.data : null}
+          onSave={(data) => onStateChange({ data })}
+        />
+      );
     case "admin_logs":
       return <AdminLogsWidget minLevel={widget.minLevel} />;
     case "admin_logins":
@@ -577,31 +584,48 @@ const MAX_FRAME_HEIGHT = 480;
  * AI が書いた HTML を、外と通信できない枠で動かす。
  *   sandbox="allow-scripts" … スクリプトは動くが、このアプリのページ・ログイン情報には触れない（別の出どころ扱い）
  *   CSP … 外部のファイルやサーバーへの通信を止める
- * 中身の高さだけ postMessage で受け取り、枠の高さを合わせる。
+ * 中身の高さを postMessage で受け取り、枠の高さを合わせる。
+ *
+ * 入力した値を残せるように、枠の中に window.widget を用意する。
+ *   widget.data        … 前回保存した値（初めては null）
+ *   widget.save(value) … 値を保存する（JSON にできる値、20 KB まで）。親（この画面）に postMessage で届き、
+ *                        キャンバスではサーバーに保存される（中身は { data }）
  */
-function CustomWidget({ html, title }: { html: string; title: string }) {
+function CustomWidget({ html, title, data, onSave }: { html: string; title: string; data: unknown; onSave: (data: unknown) => void }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(160);
   const scheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
+  // 枠に渡すのは、表示したときの値だけ（保存のたびに枠を作り直さない）
+  const [initialData] = useState(data);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
-      const h = (e.data as { widgetHeight?: unknown })?.widgetHeight;
+      const message = e.data as { widgetHeight?: unknown; widgetSave?: unknown };
+      const h = message?.widgetHeight;
       if (typeof h === "number" && Number.isFinite(h)) {
         setHeight(Math.min(MAX_FRAME_HEIGHT, Math.max(MIN_FRAME_HEIGHT, Math.ceil(h))));
+      }
+      if (typeof message?.widgetSave === "string" && message.widgetSave.length <= MAX_CUSTOM_DATA) {
+        try {
+          onSaveRef.current(JSON.parse(message.widgetSave));
+        } catch {
+          /* JSON でなければ保存しない */
+        }
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const srcDoc = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
-<style>:root{color-scheme:${scheme}}html,body{margin:0}body{padding:12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:transparent}</style>
-</head><body>${html}
-<script>(function(){var post=function(){parent.postMessage({widgetHeight:document.documentElement.scrollHeight},"*")};new ResizeObserver(post).observe(document.documentElement);post();})();</script>
-</body></html>`;
+  const srcDoc = useMemo(
+    () => buildCustomDocument(html, scheme, initialData),
+    [html, scheme, initialData],
+  );
 
   return (
     <iframe
@@ -614,6 +638,25 @@ function CustomWidget({ html, title }: { html: string; title: string }) {
     />
   );
 }
+
+/** 保存できる値の大きさ（server/src/widgets.js の MAX_CUSTOM_DATA と合わせる） */
+const MAX_CUSTOM_DATA = 20000;
+
+function buildCustomDocument(html: string, scheme: string, data: unknown): string {
+  // </script> などで枠の中の script を抜け出せないよう、< を書き換えておく
+  const json = JSON.stringify(data ?? null).replace(/</g, "\\u003c");
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+<style>:root{color-scheme:${scheme}}html,body{margin:0}body{padding:12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:transparent}</style>
+<script>window.widget={data:${json},save:function(v){var s;try{s=JSON.stringify(v===undefined?null:v)}catch(e){return false}if(s.length>${MAX_CUSTOM_DATA})return false;window.widget.data=JSON.parse(s);parent.postMessage({widgetSave:s},"*");return true}};</script>
+</head><body>${html}
+<script>(function(){var post=function(){parent.postMessage({widgetHeight:document.documentElement.scrollHeight},"*")};new ResizeObserver(post).observe(document.documentElement);post();})();</script>
+</body></html>`;
+}
+
+/** AI が作ったもの（自由な HTML）を含むか。キャンバスでは少し広めに出す */
+export const hasCustomWidget = (widget: Widget): boolean =>
+  widget.kind === "group" ? widget.items.some(hasCustomWidget) : widget.kind === "custom";
 
 /** キャンバスで広めに出す種類 */
 export const isWideWidget = (widget: Widget): boolean =>
