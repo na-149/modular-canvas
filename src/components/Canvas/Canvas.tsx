@@ -1,10 +1,11 @@
-import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useRef, useState } from "react";
+import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useMemo, useRef, useState } from "react";
 import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import WidgetCard, { hasCustomWidget, isWideWidget } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
+import { CanvasItemContext } from "./canvasItem";
 import ResizeHandles, { MAX_SIZE, MIN_H, MIN_W, ResizeView } from "./ResizeHandles";
 import "./Canvas.css";
 
@@ -201,6 +202,8 @@ function PlacedWidgetView({
   /** ふちをドラッグして大きさを変えている途中の見た目（離すまでは画面だけ変える） */
   const [resizeView, setResizeView] = useState<ResizeView | null>(null);
   const shown: ResizeView = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
+  const fitHeight = placed.h !== null && placed.widget.kind === "custom";
+  const itemContext = useMemo(() => ({ fitHeight }), [fitHeight]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
@@ -355,6 +358,7 @@ function PlacedWidgetView({
       {!floating && !disposing && (
         <ResizeHandles itemRef={itemRef} view={shown} onPreview={setResizeView} onCommit={(change) => onResize(placed.id, change)} />
       )}
+      <CanvasItemContext.Provider value={itemContext}>
       <WidgetCard
         widget={placed.widget}
         state={placed.state}
@@ -396,6 +400,7 @@ function PlacedWidgetView({
           </>
         }
       />
+      </CanvasItemContext.Provider>
     </div>
   );
 }

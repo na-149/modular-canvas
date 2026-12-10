@@ -5,6 +5,7 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
 import { FavoriteButton } from "../Favorites/favorites";
 import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWidgets/AdminWidgets";
 import WidgetSettings from "./WidgetSettings";
+import { useCanvasItem } from "../Canvas/canvasItem";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -593,6 +594,16 @@ const MAX_FRAME_HEIGHT = 480;
  */
 function CustomWidget({ html, title, data, onSave }: { html: string; title: string; data: unknown; onSave: (data: unknown) => void }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  // キャンバスでは、ウィジェットの幅に合わせて中身を拡大・縮小する（既定の幅で等倍）。
+  // 高さを決めたときは、その高さにも収まるようにする
+  const canvasItem = useCanvasItem();
+  const loaded = useRef(false);
+  const postFit = () => {
+    if (canvasItem && loaded.current) {
+      frameRef.current?.contentWindow?.postMessage({ widgetFit: CUSTOM_FIT_WIDTH, fitHeight: canvasItem.fitHeight }, "*");
+    }
+  };
+  useEffect(postFit, [canvasItem?.fitHeight]); // eslint-disable-line react-hooks/exhaustive-deps
   const [height, setHeight] = useState(160);
   const scheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   const onSaveRef = useRef(onSave);
@@ -635,9 +646,16 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
       sandbox="allow-scripts"
       srcDoc={srcDoc}
       style={{ height }}
+      onLoad={() => {
+        loaded.current = true;
+        postFit();
+      }}
     />
   );
 }
+
+/** キャンバスで中身を等倍で出す枠の幅（px。.canvas__item--custom の幅 360px から左右の線を引いたもの） */
+const CUSTOM_FIT_WIDTH = 358;
 
 /** 保存できる値の大きさ（server/src/widgets.js の MAX_CUSTOM_DATA と合わせる） */
 const MAX_CUSTOM_DATA = 20000;
@@ -650,7 +668,7 @@ function buildCustomDocument(html: string, scheme: string, data: unknown): strin
 <style>:root{color-scheme:${scheme}}html,body{margin:0}body{padding:12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:transparent}</style>
 <script>window.widget={data:${json},save:function(v){var s;try{s=JSON.stringify(v===undefined?null:v)}catch(e){return false}if(s.length>${MAX_CUSTOM_DATA})return false;window.widget.data=JSON.parse(s);parent.postMessage({widgetSave:s},"*");return true}};</script>
 </head><body>${html}
-<script>(function(){var post=function(){parent.postMessage({widgetHeight:document.documentElement.scrollHeight},"*")};new ResizeObserver(post).observe(document.documentElement);post();})();</script>
+<script>(function(){var de=document.documentElement,base=0,post=function(){parent.postMessage({widgetHeight:Math.ceil(de.getBoundingClientRect().height)},"*")},fitH=false,fit=function(){if(!base){de.style.zoom="";return}var z=innerWidth/base;if(fitH){de.style.zoom="1";var h=de.getBoundingClientRect().height;if(h>0)z=Math.min(z,innerHeight/h)}de.style.zoom=String(Math.min(3,Math.max(0.5,z)))};addEventListener("resize",fit);addEventListener("message",function(e){if(e.source===parent&&e.data&&typeof e.data.widgetFit==="number"){base=e.data.widgetFit;fitH=e.data.fitHeight===true;fit()}});new ResizeObserver(post).observe(de);post();})();</script>
 </body></html>`;
 }
 

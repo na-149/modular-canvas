@@ -444,7 +444,35 @@
   pointer-events: none;
 }
 
-/* 高さを決めたものは、中身がはみ出したら中でスクロールする */
+/* ===== 中身を大きさに合わせる =====
+   ウィジェットの中身の幅（と、高さを決めたものは高さ）を基準に、文字や数字の大きさを決める。
+   cqi は中身の幅の 1%、cqh は高さの 1%。既定の大きさ（幅 300px）のときに、チャットの見本と同じ大きさになる値にしている */
+.canvas__item .widget__body,
+.canvas__item .widget-group__part {
+  container-type: inline-size;
+}
+
+.canvas__item .widget-clock__time {
+  font-size: clamp(20px, 11.6cqi, 240px);
+}
+
+.canvas__item .widget-clock__date {
+  font-size: clamp(11px, 4.35cqi, 32px);
+}
+
+.canvas__item .widget-timer__time {
+  font-size: clamp(22px, 13cqi, 240px);
+}
+
+.canvas__item .widget-counter__value {
+  font-size: clamp(20px, 10.1cqi, 200px);
+}
+
+.canvas__item .widget-todo__item {
+  font-size: clamp(13px, 4.7cqi, 20px);
+}
+
+/* 高さを決めたものは、中身をその高さいっぱいに広げ、はみ出したら中でスクロールする */
 .canvas__item--fixed-height .widget {
   display: flex;
   flex-direction: column;
@@ -456,9 +484,109 @@
 }
 
 .canvas__item--fixed-height .widget__body {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+/* 時計・タイマー・カウンターは、空いた所の真ん中に置き、幅と高さの小さいほうに合わせて大きくする */
+.canvas__item--fixed-height .widget__body > :is(.widget-clock, .widget-timer, .widget-counter) {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.canvas__item--fixed-height .widget__body > :is(.widget-clock, .widget-timer) {
+  flex-direction: column;
+}
+
+.canvas__item--fixed-height .widget__body > .widget-counter {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.canvas__item--fixed-height .widget__body > .widget-clock .widget-clock__time {
+  font-size: clamp(16px, min(11.6cqi, 34cqh), 240px);
+}
+
+.canvas__item--fixed-height .widget__body > .widget-clock .widget-clock__date {
+  font-size: clamp(11px, min(4.35cqi, 10cqh), 32px);
+}
+
+/* タイマーはボタンとお知らせの分（約 70px）を残す */
+.canvas__item--fixed-height .widget__body > .widget-timer .widget-timer__time {
+  font-size: clamp(16px, min(13cqi, calc((100cqh - 80px) * 0.75)), 240px);
+}
+
+.canvas__item--fixed-height .widget__body > .widget-counter .widget-counter__value {
+  font-size: clamp(16px, min(10.1cqi, 45cqh), 200px);
+}
+
+/* ToDo は一覧を広げ、追加の入力欄をいちばん下に置く */
+.canvas__item--fixed-height .widget__body > .widget-todo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.canvas__item--fixed-height .widget__body > .widget-todo .widget-todo__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* AI が作ったもの（枠）は、決めた高さいっぱいに広げる（中身がはみ出したら枠の中でスクロールする） */
+.canvas__item--fixed-height .widget__body > .widget-custom {
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+}
+
+/* 管理ウィジェットは一覧を広げる */
+.canvas__item--fixed-height .widget__body > .admin-widget {
+  flex: 1;
+  min-height: 0;
+}
+
+.canvas__item--fixed-height .widget__body > .admin-widget .admin-widget__scroll {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+}
+
+/* まとめたものは、中のそれぞれに空いた高さを分ける */
+.canvas__item--fixed-height .widget__body > .widget-group {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas__item--fixed-height .widget-group__part {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas__item--fixed-height .widget-group__part > :is(.widget-clock, .widget-timer, .widget-counter) {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.canvas__item--fixed-height .widget-group__part > :is(.widget-clock, .widget-timer) {
+  flex-direction: column;
+}
+
+.canvas__item--fixed-height .widget-group__part > .widget-memo {
+  flex: 1;
+  min-height: 60px;
+  resize: none;
 }
 
 /* メモ 1 つだけのものは、高さを決めたら入力欄をその高さいっぱいに広げる */
