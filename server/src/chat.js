@@ -12,12 +12,22 @@
  *
  * API キーは .env の GEMINI_API_KEY（compose.yaml がバックエンドに渡す）。モデルは GEMINI_MODEL で変えられる。
  * 会話はサーバーには残さない（画面が毎回それまでの会話を送る）。
+ * 利用者のキャンバスにあるウィジェットとその中身は、毎回 DB から読んで AI に渡す（「この記録をグラフにして」に答えるため）。
  */
 import express from "express";
 import jwt from "jsonwebtoken";
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { log } from "./logger.js";
-import { ADMIN_WIDGET_PROMPT, NON_ADMIN_WIDGET_PROMPT, normalizeChoices, normalizeWidget, WIDGET_PROMPT, widgetTool } from "./widgets.js";
+import {
+  ADMIN_WIDGET_PROMPT,
+  describeCanvas,
+  NON_ADMIN_WIDGET_PROMPT,
+  normalizeChoices,
+  normalizeWidget,
+  WIDGET_PROMPT,
+  widgetTool,
+} from "./widgets.js";
+import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { userIsAdmin } from "./admin.js";
 
 /**
@@ -204,6 +214,23 @@ function firstToAnswer(candidates, attempt, signal) {
 
 let client = null;
 
+/**
+ * 利用者のキャンバスのウィジェット（手前のものから）。読めなかったら null（キャンバスなしで答える）
+ */
+async function loadCanvas(userId) {
+  try {
+    const [rows] = await pool.query(
+      { sql: "SELECT id, widget, state FROM canvas_widgets WHERE user_id = ? ORDER BY z DESC, id DESC", timeout: DB_TIMEOUT_MS },
+      [userId],
+    );
+    const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+    return rows.map((r) => ({ id: String(r.id), widget: parse(r.widget), state: parse(r.state) }));
+  } catch (err) {
+    log.warn(`AI チャット: キャンバスを読めなかったので、キャンバスの中身なしで答えます（${err.message}）`);
+    return null;
+  }
+}
+
 export function chatRouter(jwtSecret) {
   const router = express.Router();
 
@@ -233,7 +260,8 @@ export function chatRouter(jwtSecret) {
 
     client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     // 管理者には、サイト管理ウィジェットも作れる道具を渡す
-    const admin = await userIsAdmin(req.userId);
+    const [admin, canvas] = await Promise.all([userIsAdmin(req.userId), loadCanvas(req.userId)]);
+    const canvasIds = new Set((canvas ?? []).map((w) => w.id));
     const language = req.body.language === "en" ? "en" : "ja";
 
     // 画面を閉じるなどで接続が切れたら、Gemini への問い合わせも止める
@@ -258,7 +286,7 @@ export function chatRouter(jwtSecret) {
     const startedAt = Date.now();
     let firstOutputMs = null; // 最初の文かウィジェットが届くまでの時間（遅さを調べるためにログに出す）
     try {
-      const systemInstruction = [SYSTEM_PROMPT, WIDGET_PROMPT, admin ? ADMIN_WIDGET_PROMPT : NON_ADMIN_WIDGET_PROMPT, LANGUAGE_NOTE[language]]
+      const systemInstruction = [SYSTEM_PROMPT, WIDGET_PROMPT, admin ? ADMIN_WIDGET_PROMPT : NON_ADMIN_WIDGET_PROMPT, LANGUAGE_NOTE[language], canvas && describeCanvas(canvas)]
         .filter(Boolean)
         .join("\n");
       const open = (model, signal) =>
@@ -311,7 +339,7 @@ export function chatRouter(jwtSecret) {
             produced = true;
           }
           if (part.functionCall?.name === "create_widget" && widgets.length < MAX_WIDGETS_PER_REPLY) {
-            const widget = normalizeWidget(part.functionCall.args, { admin });
+            const widget = normalizeWidget(part.functionCall.args, { admin, canvasIds });
             if (!widget) {
               log.warn(`AI チャット: 使えないウィジェットが届いたので捨てました: ${req.username}`);
               continue;
@@ -319,7 +347,7 @@ export function chatRouter(jwtSecret) {
             firstOutputMs ??= Date.now() - startedAt;
             start();
             send({ type: "widget", widget });
-            widgets.push(widget.kind);
+            widgets.push(widget.sources ? `${widget.kind}（キャンバスの ${widget.sources.join("・")} 番を読む）` : widget.kind);
             produced = true;
           }
           // どれのことか分からなかったので、候補から選んでもらう（1 回の返事で 1 つだけ）

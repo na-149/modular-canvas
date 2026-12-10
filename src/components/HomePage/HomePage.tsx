@@ -11,6 +11,7 @@ import FavoritesMenu from "../Favorites/FavoritesMenu";
 import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import AdminWidgetsMenu from "../AdminWidgets/AdminWidgetsMenu";
 import { SessionTokenProvider } from "../../auth/SessionTokenContext";
+import { CanvasSourcesProvider } from "../Canvas/canvasSources";
 import "./HomePage.css";
 
 interface HomePageProps {
@@ -43,72 +44,74 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   return (
     <SessionTokenProvider token={token}>
       <FavoritesProvider value={favorites}>
-        <div className="home">
-          <header className="home__bar">
-            <div className="home__brand">
-              <span className="brand-mark" aria-hidden="true" />
-              Modular Canvas
-            </div>
-            <Trash trashRef={trashRef} dragging={drag.dragging} over={drag.overTrash} gulp={gulp} />
-            <div className="home__user">
-              <AiChat
-                token={token}
-                onLoginRequired={onLogout}
-                onPlaceWidget={canvas.place}
-                canvasDrop={canvasDrop}
-                open={panel === "chat"}
-                onOpenChange={panelSetter("chat")}
-              />
-              <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
-              {user.role === "admin" && (
-                <AdminWidgetsMenu open={panel === "admin"} onOpenChange={panelSetter("admin")} onPlaceWidget={canvas.place} />
-              )}
-              {user.role === "admin" && (
-                <Link to="/admin" className="home__btn">
-                  {t("common.adminConsole")}
-                </Link>
-              )}
-              <span className="home__avatar" aria-hidden="true">
-                {user.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="home__name">{user.name}</span>
-              <button type="button" className="home__btn" onClick={onLogout}>
-                {t("common.logout")}
-              </button>
-              <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
-            </div>
-          </header>
+        <CanvasSourcesProvider widgets={canvas.widgets}>
+          <div className="home">
+            <header className="home__bar">
+              <div className="home__brand">
+                <span className="brand-mark" aria-hidden="true" />
+                Modular Canvas
+              </div>
+              <Trash trashRef={trashRef} dragging={drag.dragging} over={drag.overTrash} gulp={gulp} />
+              <div className="home__user">
+                <AiChat
+                  token={token}
+                  onLoginRequired={onLogout}
+                  onPlaceWidget={canvas.place}
+                  canvasDrop={canvasDrop}
+                  open={panel === "chat"}
+                  onOpenChange={panelSetter("chat")}
+                />
+                <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
+                {user.role === "admin" && (
+                  <AdminWidgetsMenu open={panel === "admin"} onOpenChange={panelSetter("admin")} onPlaceWidget={canvas.place} />
+                )}
+                {user.role === "admin" && (
+                  <Link to="/admin" className="home__btn">
+                    {t("common.adminConsole")}
+                  </Link>
+                )}
+                <span className="home__avatar" aria-hidden="true">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="home__name">{user.name}</span>
+                <button type="button" className="home__btn" onClick={onLogout}>
+                  {t("common.logout")}
+                </button>
+                <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
+              </div>
+            </header>
 
-          {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
-          <Canvas
-            canvasRef={canvas.canvasRef}
-            widgets={canvas.widgets}
-            error={canvas.error ?? favorites.error}
-            onBringToFront={canvas.bringToFront}
-            onMove={canvas.move}
-            onStateChange={canvas.changeState}
-            onWidgetChange={canvas.changeWidget}
-            onRemove={canvas.remove}
-            onCombine={(sourceId, targetId) => canvas.combine(sourceId, targetId, t("widget.groupTitle"))}
-            onSplit={canvas.split}
-            trashRef={trashRef}
-            onDragStateChange={setDrag}
-            onTrashDrop={() => setGulp((n) => n + 1)}
-            dropHover={dropHover}
-          />
+            {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
+            <Canvas
+              canvasRef={canvas.canvasRef}
+              widgets={canvas.widgets}
+              error={canvas.error ?? favorites.error}
+              onBringToFront={canvas.bringToFront}
+              onMove={canvas.move}
+              onStateChange={canvas.changeState}
+              onWidgetChange={canvas.changeWidget}
+              onRemove={canvas.remove}
+              onCombine={(sourceId, targetId) => canvas.combine(sourceId, targetId, t("widget.groupTitle"))}
+              onSplit={canvas.split}
+              trashRef={trashRef}
+              onDragStateChange={setDrag}
+              onTrashDrop={() => setGulp((n) => n + 1)}
+              dropHover={dropHover}
+            />
 
-          {canvas.removed && (
-            <div className="canvas__toast" role="status">
-              <span className="canvas__toast-text">{t("canvas.removed", { title: canvas.removed.widget.title })}</span>
-              <button type="button" className="canvas__toast-btn" onClick={canvas.undoRemove}>
-                {t("canvas.undo")}
-              </button>
-              <button type="button" className="widget__icon-btn" onClick={canvas.dismissUndo} aria-label={t("common.close")}>
-                ×
-              </button>
-            </div>
-          )}
-        </div>
+            {canvas.removed && (
+              <div className="canvas__toast" role="status">
+                <span className="canvas__toast-text">{t("canvas.removed", { title: canvas.removed.widget.title })}</span>
+                <button type="button" className="canvas__toast-btn" onClick={canvas.undoRemove}>
+                  {t("canvas.undo")}
+                </button>
+                <button type="button" className="widget__icon-btn" onClick={canvas.dismissUndo} aria-label={t("common.close")}>
+                  ×
+                </button>
+              </div>
+            )}
+          </div>
+        </CanvasSourcesProvider>
       </FavoritesProvider>
     </SessionTokenProvider>
   );
