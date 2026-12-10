@@ -335,3 +335,140 @@
 .canvas__item--custom {
   width: 360px;
 }
+
+/* ===== ふちをドラッグして大きさを変える =====
+   つまみはほとんどをウィジェットの外側に出し、内側には 3px だけ重ねる（見出しをつかんで動かすのを邪魔しない） */
+.canvas__resize {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.canvas__resize--n,
+.canvas__resize--s {
+  left: 12px;
+  right: 12px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.canvas__resize--n {
+  top: -7px;
+}
+
+.canvas__resize--s {
+  bottom: -7px;
+}
+
+.canvas__resize--e,
+.canvas__resize--w {
+  top: 12px;
+  bottom: 12px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.canvas__resize--e {
+  right: -7px;
+}
+
+.canvas__resize--w {
+  left: -7px;
+}
+
+.canvas__resize--ne,
+.canvas__resize--nw,
+.canvas__resize--se,
+.canvas__resize--sw {
+  width: 16px;
+  height: 16px;
+}
+
+.canvas__resize--nw {
+  top: -8px;
+  left: -8px;
+  cursor: nwse-resize;
+}
+
+.canvas__resize--ne {
+  top: -8px;
+  right: -8px;
+  cursor: nesw-resize;
+}
+
+.canvas__resize--sw {
+  bottom: -8px;
+  left: -8px;
+  cursor: nesw-resize;
+}
+
+.canvas__resize--se {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+
+/* 右下の角に、大きさを変えられる印を出す（ウィジェットにマウスを乗せたときだけ） */
+.canvas__resize--se::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--c-border-strong);
+  border-bottom: 2px solid var(--c-border-strong);
+  border-bottom-right-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.canvas__item:hover .canvas__resize--se::after,
+.canvas__item--resizing .canvas__resize--se::after {
+  opacity: 1;
+}
+
+/* ふちにマウスを乗せている・動かしているあいだは、枠を強調する */
+.canvas__item:has(.canvas__resize:hover) .widget,
+.canvas__item--resizing .widget {
+  outline: 2px solid var(--c-brand);
+  outline-offset: -1px;
+}
+
+.canvas__item--resizing {
+  user-select: none;
+}
+
+/* 動かしている途中で、AI が作ったもの（枠）にマウスを取られないように */
+.canvas__item--resizing iframe {
+  pointer-events: none;
+}
+
+/* 高さを決めたものは、中身がはみ出したら中でスクロールする */
+.canvas__item--fixed-height .widget {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.canvas__item--fixed-height .widget__head {
+  flex: none;
+}
+
+.canvas__item--fixed-height .widget__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* メモ 1 つだけのものは、高さを決めたら入力欄をその高さいっぱいに広げる */
+.canvas__item--fixed-height .widget__body:has(> .widget-memo) {
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas__item--fixed-height .widget__body > .widget-memo {
+  flex: 1;
+  min-height: 40px;
+  resize: none;
+}

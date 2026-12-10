@@ -2,8 +2,9 @@
  * キャンバスに置いたウィジェット（/api/canvas/...）。表は db/init/06_canvas_widgets.sql。
  *
  *   GET    /api/canvas/widgets       自分のキャンバスのウィジェット（奥から手前の順）
- *   POST   /api/canvas/widgets       置く        { widget, state?, x, y }
- *   PATCH  /api/canvas/widgets/:id   動かす・中身や設定を保存する { x?, y?, front?, state?, widget? }（front: true で一番手前へ。widget は設定を変えたウィジェット）
+ *   POST   /api/canvas/widgets       置く        { widget, state?, x, y, w?, h? }
+ *   PATCH  /api/canvas/widgets/:id   動かす・大きさを変える・中身や設定を保存する { x?, y?, w?, h?, front?, state?, widget? }
+ *                                    （front: true で一番手前へ。widget は設定を変えたウィジェット。w・h は null で既定の大きさに戻す）
  *   DELETE /api/canvas/widgets/:id   取り除く
  *   POST   /api/canvas/widgets/combine    まとめる { sourceId, targetId, title? }（source を target に入れて 1 枚にする）
  *   POST   /api/canvas/widgets/:id/split  まとめたものを分ける（1 つずつのウィジェットに戻す）
@@ -29,6 +30,13 @@ const allowedKind = async (req) => !needsAdmin(req.body?.widget) || (await userI
 const MAX_WIDGETS = 50;
 /** 位置の上限（px）。キャンバスの外へ飛んでいかないように */
 const MAX_POSITION = 20000;
+/** ふちをドラッグして変えられる大きさ（px）。画面（Canvas.tsx の MIN_W など）と合わせる */
+const MIN_W = 200;
+const MIN_H = 80;
+const MAX_SIZE = 2000;
+/** 大きさ。数なら範囲に収め、null は「既定の大きさ」。それ以外は undefined（変えない） */
+const readSize = (v, min) => (v === null ? null : isNumber(v) ? Math.min(MAX_SIZE, Math.max(min, Math.round(v))) : undefined);
+
 /** 1 人が登録できるお気に入りの数 */
 const MAX_FAVORITES = 100;
 
@@ -61,6 +69,8 @@ const toClient = (row) => ({
   state: parseJson(row.state),
   x: row.x,
   y: row.y,
+  w: row.w ?? null,
+  h: row.h ?? null,
   z: row.z,
 });
 
@@ -126,7 +136,7 @@ export function canvasRouter(jwtSecret) {
   router.get("/widgets", async (req, res, next) => {
     try {
       const [rows] = await query(
-        "SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE user_id = ? ORDER BY z, id",
+        "SELECT id, widget, state, x, y, w, h, z FROM canvas_widgets WHERE user_id = ? ORDER BY z, id",
         [req.userId],
       );
       res.json({ widgets: rows.map(toClient) });
@@ -143,6 +153,8 @@ export function canvasRouter(jwtSecret) {
     if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
     const x = clampPosition(isNumber(req.body.x) ? req.body.x : 0);
     const y = clampPosition(isNumber(req.body.y) ? req.body.y : 0);
+    const w = readSize(req.body.w, MIN_W) ?? null;
+    const h = readSize(req.body.h, MIN_H) ?? null;
 
     try {
       const [[{ count, maxZ }]] = await query(
@@ -154,11 +166,11 @@ export function canvasRouter(jwtSecret) {
       }
       const z = Number(maxZ) + 1;
       const [result] = await query(
-        "INSERT INTO canvas_widgets (user_id, widget, state, x, y, z) VALUES (?, ?, ?, ?, ?, ?)",
-        [req.userId, JSON.stringify(widget), state === null ? null : JSON.stringify(state), x, y, z],
+        "INSERT INTO canvas_widgets (user_id, widget, state, x, y, w, h, z) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [req.userId, JSON.stringify(widget), state === null ? null : JSON.stringify(state), x, y, w, h, z],
       );
       log.info(`キャンバスにウィジェットを置きました: ユーザー番号 ${req.userId}（${widget.kind}「${widget.title}」）`);
-      res.status(201).json({ widget: { id: String(result.insertId), widget, state, x, y, z } });
+      res.status(201).json({ widget: { id: String(result.insertId), widget, state, x, y, w, h, z } });
     } catch (err) {
       // ユーザーが消されていた（外部キーの制約）
       if (err.code === "ER_NO_REFERENCED_ROW_2") return res.status(401).json({ code: "login_required", message: "ログインし直してください" });
@@ -208,6 +220,12 @@ export function canvasRouter(jwtSecret) {
         sets.push("y = ?");
         params.push(clampPosition(body.y));
       }
+      for (const [key, min] of [["w", MIN_W], ["h", MIN_H]]) {
+        const size = readSize(body[key], min);
+        if (size === undefined) continue;
+        sets.push(`${key} = ?`);
+        params.push(size);
+      }
       if (body.state !== undefined) {
         const state = normalizeWidgetState(next.kind, body.state, next);
         if (state === undefined) return res.status(400).json({ code: "invalid_state", message: "ウィジェットの中身が正しくありません" });
@@ -224,7 +242,7 @@ export function canvasRouter(jwtSecret) {
 
       sets.push("updated_at = UTC_TIMESTAMP(3)");
       await query(`UPDATE canvas_widgets SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`, [...params, id, req.userId]);
-      const [[updated]] = await query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id = ?", [id]);
+      const [[updated]] = await query("SELECT id, widget, state, x, y, w, h, z FROM canvas_widgets WHERE id = ?", [id]);
       res.json({ widget: toClient(updated) });
     } catch (err) {
       next(err);
@@ -264,11 +282,12 @@ export function canvasRouter(jwtSecret) {
 
         const [[{ maxZ }]] = await conn.query("SELECT COALESCE(MAX(z), 0) AS maxZ FROM canvas_widgets WHERE user_id = ?", [req.userId]);
         await conn.query(
-          "UPDATE canvas_widgets SET widget = ?, state = ?, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
+          // 中身が変わるので、大きさは既定（中でいちばん大きいものの幅・中身に合わせた高さ）に戻す
+          "UPDATE canvas_widgets SET widget = ?, state = ?, w = NULL, h = NULL, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
           [JSON.stringify(widget), JSON.stringify(state), Number(maxZ) + 1, targetId],
         );
         await conn.query("DELETE FROM canvas_widgets WHERE id = ?", [sourceId]);
-        const [[row]] = await conn.query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id = ?", [targetId]);
+        const [[row]] = await conn.query("SELECT id, widget, state, x, y, w, h, z FROM canvas_widgets WHERE id = ?", [targetId]);
         return row;
       });
       log.info(`ウィジェットをまとめました: ユーザー番号 ${req.userId}`);
@@ -301,7 +320,7 @@ export function canvasRouter(jwtSecret) {
         }
         // 1 つ目はまとめていた場所に、残りはその右へ重ならないように並べる
         const toJson = (v) => (v == null ? null : JSON.stringify(v));
-        await conn.query("UPDATE canvas_widgets SET widget = ?, state = ?, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [
+        await conn.query("UPDATE canvas_widgets SET widget = ?, state = ?, w = NULL, h = NULL, z = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [
           JSON.stringify(items[0]),
           toJson(parts[0]),
           Number(maxZ) + 1,
@@ -317,7 +336,7 @@ export function canvasRouter(jwtSecret) {
           );
           ids.push(result.insertId);
         }
-        const [placed] = await conn.query("SELECT id, widget, state, x, y, z FROM canvas_widgets WHERE id IN (?) ORDER BY z, id", [ids]);
+        const [placed] = await conn.query("SELECT id, widget, state, x, y, w, h, z FROM canvas_widgets WHERE id IN (?) ORDER BY z, id", [ids]);
         return placed;
       });
       log.info(`まとめたウィジェットを分けました: ユーザー番号 ${req.userId}（${rows.length} 個）`);

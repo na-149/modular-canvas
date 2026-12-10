@@ -9,6 +9,9 @@ export interface PlacedWidget {
   state: WidgetState;
   x: number;
   y: number;
+  /** ふちをドラッグして変えた幅・高さ（px）。null なら既定の大きさ（幅は種類ごと、高さは中身に合わせる） */
+  w: number | null;
+  h: number | null;
   z: number;
 }
 
@@ -47,13 +50,13 @@ async function call<T>(token: string, method: string, path: string, body?: unkno
 export const listWidgets = (token: string) =>
   call<{ widgets: PlacedWidget[] }>(token, "GET", "/widgets").then((r) => r.widgets);
 
-export const placeWidget = (token: string, widget: Widget, state: WidgetState, x: number, y: number) =>
-  call<{ widget: PlacedWidget }>(token, "POST", "/widgets", { widget, state: state ?? undefined, x, y }).then((r) => r.widget);
+export const placeWidget = (token: string, widget: Widget, state: WidgetState, x: number, y: number, size?: { w: number | null; h: number | null }) =>
+  call<{ widget: PlacedWidget }>(token, "POST", "/widgets", { widget, state: state ?? undefined, x, y, ...size }).then((r) => r.widget);
 
 export const updateWidget = (
   token: string,
   id: string,
-  change: { x?: number; y?: number; front?: boolean; state?: WidgetState; widget?: Widget },
+  change: { x?: number; y?: number; w?: number | null; h?: number | null; front?: boolean; state?: WidgetState; widget?: Widget },
 ) => call<{ widget: PlacedWidget }>(token, "PATCH", `/widgets/${id}`, change).then((r) => r.widget);
 
 export const removeWidget = (token: string, id: string) => call<void>(token, "DELETE", `/widgets/${id}`);

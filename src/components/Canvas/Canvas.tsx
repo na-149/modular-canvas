@@ -5,6 +5,7 @@ import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import WidgetCard, { hasCustomWidget, isWideWidget } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
+import ResizeHandles, { MAX_SIZE, MIN_H, MIN_W, ResizeView } from "./ResizeHandles";
 import "./Canvas.css";
 
 interface CanvasProps {
@@ -13,6 +14,8 @@ interface CanvasProps {
   error: MessageKey | null;
   onBringToFront: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
+  /** ふちをドラッグして大きさを変えたとき（左・上のふちでは位置も変わる。null は既定の大きさに戻す） */
+  onResize: (id: string, change: Partial<ResizeView>) => void;
   onStateChange: (id: string, state: WidgetState) => void;
   onWidgetChange: (id: string, widget: Widget) => void;
   onRemove: (id: string) => void;
@@ -50,6 +53,7 @@ const KEY_STEP_LARGE = 64;
  * ウィジェットは見出しをドラッグするか、見出しを選んで矢印キーで動かせる。
  * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（すぐに「元に戻す」ができる）。
  * ほかのウィジェットの上までドラッグして離すと、1 枚にまとまる（見出しの「分ける」で元に戻せる）。
+ * ふちをドラッグすると大きさを変えられる（見出しを選んで Alt + 矢印キーでも。ふちのダブルクリックで元の大きさ）。
  */
 export default function Canvas({
   canvasRef,
@@ -57,6 +61,7 @@ export default function Canvas({
   error,
   onBringToFront,
   onMove,
+  onResize,
   onStateChange,
   onWidgetChange,
   onRemove,
@@ -98,6 +103,7 @@ export default function Canvas({
           placed={w}
           onBringToFront={onBringToFront}
           onMove={onMove}
+          onResize={onResize}
           onStateChange={onStateChange}
           onWidgetChange={onWidgetChange}
           onRemove={onRemove}
@@ -127,6 +133,7 @@ interface PlacedWidgetViewProps
     | "canvasRef"
     | "onBringToFront"
     | "onMove"
+    | "onResize"
     | "onStateChange"
     | "onWidgetChange"
     | "onRemove"
@@ -158,6 +165,7 @@ function PlacedWidgetView({
   canvasRef,
   onBringToFront,
   onMove,
+  onResize,
   onStateChange,
   onWidgetChange,
   onRemove,
@@ -190,6 +198,9 @@ function PlacedWidgetView({
     merge: MergeHover | null;
   } | null>(null);
   const [merging, setMerging] = useState(false);
+  /** ふちをドラッグして大きさを変えている途中の見た目（離すまでは画面だけ変える） */
+  const [resizeView, setResizeView] = useState<ResizeView | null>(null);
+  const shown: ResizeView = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
@@ -283,6 +294,16 @@ function PlacedWidgetView({
       ArrowDown: [0, step],
     };
     if (e.target !== e.currentTarget) return;
+    if (e.altKey && e.key in delta) {
+      // Alt + 矢印キー：右・下で大きく、左・上で小さく
+      const el = itemRef.current;
+      if (!el) return;
+      e.preventDefault();
+      const [dw, dh] = delta[e.key];
+      const clampSize = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, v));
+      onResize(placed.id, dw ? { w: clampSize(el.offsetWidth + dw, MIN_W) } : { h: clampSize(el.offsetHeight + dh, MIN_H) });
+      return;
+    }
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       onRemove(placed.id);
@@ -302,9 +323,11 @@ function PlacedWidgetView({
         left: dragView.left,
         top: dragView.top,
         transformOrigin: `${dragView.grabX}px ${dragView.grabY}px`,
+        width: placed.w ?? undefined,
+        height: placed.h ?? undefined,
         transform: disposing ? `translate(${disposing.dx}px, ${disposing.dy}px) scale(0.05) rotate(-12deg)` : undefined,
       }
-    : { left: placed.x, top: placed.y, zIndex: placed.z };
+    : { left: shown.x, top: shown.y, width: shown.w ?? undefined, height: shown.h ?? undefined, zIndex: placed.z };
 
   return (
     <div
@@ -314,6 +337,8 @@ function PlacedWidgetView({
         "canvas__item" +
         (isWideWidget(placed.widget) ? " canvas__item--wide" : hasCustomWidget(placed.widget) ? " canvas__item--custom" : "") +
         (floating ? " canvas__item--dragging" : "") +
+        (shown.h !== null ? " canvas__item--fixed-height" : "") +
+        (resizeView ? " canvas__item--resizing" : "") +
         (overTrash ? " canvas__item--trash" : "") +
         (disposing ? " canvas__item--disposing" : "") +
         (merging ? " canvas__item--merging" : "") +
@@ -326,6 +351,9 @@ function PlacedWidgetView({
         <p className="canvas__merge-hint" aria-hidden="true">
           {t(mergeState === "ready" ? "canvas.mergeRelease" : "canvas.mergeFull", { max: MAX_GROUP_ITEMS })}
         </p>
+      )}
+      {!floating && !disposing && (
+        <ResizeHandles itemRef={itemRef} view={shown} onPreview={setResizeView} onCommit={(change) => onResize(placed.id, change)} />
       )}
       <WidgetCard
         widget={placed.widget}

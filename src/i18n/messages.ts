@@ -203,7 +203,8 @@ const ja = {
   "favorites.errorFailed": "お気に入りを保存できませんでした。時間をおいて再度お試しください。",
 
   // キャンバス
-  "canvas.moveHint": "ドラッグで動かせます。ほかのウィジェットに重ねて離すと 1 枚にまとまり、上のゴミ箱まで動かして離すと削除します",
+  "canvas.moveHint": "ドラッグで動かせます。ほかのウィジェットに重ねて離すと 1 枚にまとまり、上のゴミ箱まで動かして離すと削除します。Alt + 矢印キーで大きさを変えられます",
+  "canvas.resizeHint": "ドラッグで大きさを変えられます（ダブルクリックで元の大きさに戻します）",
   "canvas.moveLabel": "{title}（矢印キーで動かす・Delete キーで削除）",
   "canvas.remove": "「{title}」をキャンバスから取り除く",
   "canvas.removeShort": "取り除く",
@@ -472,7 +473,8 @@ const en: Record<MessageKey, string> = {
   "favorites.errorTooMany": "You can have up to 100 favorites. Remove some you no longer need.",
   "favorites.errorFailed": "Couldn't save your favorites. Please try again later.",
 
-  "canvas.moveHint": "Drag to move. Drop it on another widget to combine them, or on the trash at the top to delete it",
+  "canvas.moveHint": "Drag to move. Drop it on another widget to combine them, or on the trash at the top to delete it. Alt + arrow keys change its size",
+  "canvas.resizeHint": "Drag to resize (double-click to restore the original size)",
   "canvas.moveLabel": "{title} (arrow keys to move, Delete to remove)",
   "canvas.remove": "Remove \"{title}\" from the canvas",
   "canvas.removeShort": "Remove",

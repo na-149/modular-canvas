@@ -86,6 +86,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             error={canvas.error ?? favorites.error}
             onBringToFront={canvas.bringToFront}
             onMove={canvas.move}
+            onResize={canvas.resize}
             onStateChange={canvas.changeState}
             onWidgetChange={canvas.changeWidget}
             onRemove={canvas.remove}

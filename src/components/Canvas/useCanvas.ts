@@ -155,6 +155,15 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [token, fail],
   );
 
+  /** 大きさを変える（左・上のふちのときは位置も）。w・h が null なら既定の大きさに戻す */
+  const resize = useCallback(
+    (id: string, change: { x?: number; y?: number; w?: number | null; h?: number | null }) => {
+      setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, ...change } : w)));
+      updateWidget(token, id, { ...change, front: true }).catch(fail);
+    },
+    [token, fail],
+  );
+
   const changeState = useCallback(
     (id: string, state: WidgetState) => {
       setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, state } : w)));
@@ -258,7 +267,7 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     if (!target) return;
     setRemoved(null);
     try {
-      const placed = await placeWidget(token, target.widget, target.state, target.x, target.y);
+      const placed = await placeWidget(token, target.widget, target.state, target.x, target.y, { w: target.w, h: target.h });
       setWidgets((prev) => [...prev, placed]);
     } catch (err) {
       fail(err);
@@ -281,6 +290,7 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     isCanvasPoint,
     bringToFront,
     move,
+    resize,
     changeState,
     changeWidget,
     combine,
