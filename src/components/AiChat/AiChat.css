@@ -342,7 +342,8 @@
   padding: 12px;
 }
 
-.widget__body:has(.widget-custom) {
+/* AI が作ったもの 1 つだけのときは、枠を端まで広げる（まとめたものの中にあるときは、ほかの中身の余白を残す） */
+.widget__body:has(> .widget-custom) {
   padding: 0;
 }
 

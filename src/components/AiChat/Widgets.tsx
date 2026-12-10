@@ -654,10 +654,20 @@ function buildCustomDocument(html: string, scheme: string, data: unknown): strin
 </body></html>`;
 }
 
-/** AI が作ったもの（自由な HTML）を含むか。キャンバスでは少し広めに出す */
-export const hasCustomWidget = (widget: Widget): boolean =>
-  widget.kind === "group" ? widget.items.some(hasCustomWidget) : widget.kind === "custom";
+/**
+ * キャンバスでの幅の種類と、その幅（px。Canvas.css の .canvas__item--〇〇 と合わせる）。
+ *   wide   … ログやログイン履歴のように横に長いもの
+ *   custom … AI が自由に作ったもの（入力欄が窮屈にならないよう少し広め）
+ *   normal … それ以外
+ */
+export type WidgetSize = "normal" | "custom" | "wide";
+export const WIDGET_WIDTH: Record<WidgetSize, number> = { normal: 300, custom: 360, wide: 420 };
 
-/** キャンバスで広めに出す種類 */
-export const isWideWidget = (widget: Widget): boolean =>
-  widget.kind === "group" ? widget.items.some(isWideWidget) : widget.kind === "admin_logs" || widget.kind === "admin_logins";
+/** ウィジェットの幅の種類。まとめたものは、中でいちばん大きいものに合わせる */
+export function widgetSize(widget: Widget): WidgetSize {
+  if (widget.kind === "group") {
+    return widget.items.map(widgetSize).reduce((a, b) => (WIDGET_WIDTH[b] > WIDGET_WIDTH[a] ? b : a), "normal");
+  }
+  if (widget.kind === "admin_logs" || widget.kind === "admin_logins") return "wide";
+  return widget.kind === "custom" ? "custom" : "normal";
+}
