@@ -101,8 +101,6 @@ const ja = {
   // 設定（歯車マーク）
   "settings.title": "設定",
   "settings.open": "設定を開く",
-  "settings.tabGeneral": "一般",
-  "settings.tabAccount": "アカウント",
   "settings.language": "言語",
   "settings.languageNote": "画面に表示する言語です。",
   "settings.appearance": "外観",
@@ -399,8 +397,6 @@ const en: Record<MessageKey, string> = {
 
   "settings.title": "Settings",
   "settings.open": "Open settings",
-  "settings.tabGeneral": "General",
-  "settings.tabAccount": "Account",
   "settings.language": "Language",
   "settings.languageNote": "The language used on screen.",
   "settings.appearance": "Appearance",

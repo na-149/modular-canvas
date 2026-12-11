@@ -115,35 +115,6 @@
   background: var(--c-surface-muted);
 }
 
-.settings-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--c-border);
-}
-
-.settings-tab {
-  height: 40px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--c-text-muted);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-
-.settings-tab:hover {
-  color: var(--c-text);
-}
-
-.settings-tab[aria-selected="true"] {
-  font-weight: 600;
-  color: var(--c-text);
-  border-bottom-color: var(--c-brand);
-}
-
 .settings-panel__body {
   flex: 1;
   overflow-y: auto;
@@ -151,7 +122,6 @@
 }
 
 .settings-icon-btn:focus-visible,
-.settings-tab:focus-visible,
 .settings-btn:focus-visible,
 .settings-input-toggle:focus-visible,
 .settings-choice:focus-within {
