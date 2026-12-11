@@ -27,15 +27,15 @@ interface SettingsMenuProps {
   onUserUpdated: (user: SessionUser) => void;
   /**
    * ほかの所（アカウントのメニューの「アカウント設定」など）から開くときの合図。
-   * 値が変わるたびに、tab のタブでパネルを開く
+   * 値が変わるたびに、tab の中身でパネルを開く
    */
   openRequest?: { tab: SettingsTab; at: number } | null;
 }
 
 /**
- * 上部バーの端に置く歯車マーク。押すと右から設定パネルが開く。
- *   一般: 言語・外観（ライト / ダーク）
- *   アカウント: 自分の情報の確認と変更（変更は今のパスワードで本人確認してから）
+ * 上部バーの端に置く歯車マーク。押すと右から設定パネル（言語・外観）が開く。
+ * アカウントの設定（自分の情報の確認と変更）は歯車からは開かず、
+ * アカウントのメニューの「アカウント設定」から openRequest で開く。
  */
 export default function SettingsMenu({ token, user, onUserUpdated, openRequest }: SettingsMenuProps) {
   const { t } = usePreferences();
@@ -76,6 +76,7 @@ export default function SettingsMenu({ token, user, onUserUpdated, openRequest }
   );
 }
 
+/** general: 歯車から開く設定（言語・外観） / account: アカウント設定 */
 export type SettingsTab = "general" | "account";
 type Tab = SettingsTab;
 
@@ -87,7 +88,6 @@ function SettingsPanel({
   initialTab,
 }: SettingsMenuProps & { onClose: () => void; initialTab: Tab }) {
   const { t } = usePreferences();
-  const [tab, setTab] = useState<Tab>(initialTab);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -150,35 +150,15 @@ function SettingsPanel({
       >
         <header className="settings-panel__head">
           <h2 id={titleId} className="settings-panel__title">
-            {t("settings.title")}
+            {initialTab === "account" ? t("account.settings") : t("settings.title")}
           </h2>
           <button type="button" className="settings-icon-btn" onClick={onClose} aria-label={t("common.close")}>
             <CloseIcon />
           </button>
         </header>
 
-        <div className="settings-tabs" role="tablist">
-          {(
-            [
-              ["general", t("settings.tabGeneral")],
-              ["account", t("settings.tabAccount")],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              className="settings-tab"
-              onClick={() => setTab(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
         <div className="settings-panel__body">
-          {tab === "general" ? (
+          {initialTab === "general" ? (
             <GeneralSection token={token} onUserUpdated={onUserUpdated} />
           ) : (
             <AccountSection token={token} user={user} onUserUpdated={onUserUpdated} />
