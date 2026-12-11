@@ -17,6 +17,8 @@ interface AiChatProps {
   /** パネルが開いているか（お気に入りのパネルと同時に開かないよう、HomePage が持つ） */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 開いているシート（AI はこのシートのウィジェットを見て答える） */
+  sheetId: string | null;
 }
 
 /** チャットの中のウィジェット。中身（メモの文など）はキャンバスに置くときに一緒に渡す */
@@ -69,7 +71,11 @@ const toApi = (messages: Message[]): ChatMessage[] =>
  * 「〇〇を作って」と頼むと、AI が作ったウィジェットがチャットの中に届き、そのまま使える。
  * Esc・「×」・もう一度ボタンを押すと閉じる。会話はこのタブを開いているあいだだけ残る。
  */
-export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDrop, open, onOpenChange: setOpen }: AiChatProps) {
+export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDrop, open, onOpenChange: setOpen, sheetId }: AiChatProps) {
+  const sheetRef = useRef(sheetId);
+  useEffect(() => {
+    sheetRef.current = sheetId;
+  }, [sheetId]);
   const { t, language } = usePreferences();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -140,6 +146,7 @@ export default function AiChat({ token, onLoginRequired, onPlaceWidget, canvasDr
           onChoices: (choices) => updateReply((m) => ({ ...m, choices })),
         },
         controller.signal,
+        sheetRef.current,
       );
     } catch (err) {
       if (err instanceof ChatError && err.status === 401) return onLoginRequired();

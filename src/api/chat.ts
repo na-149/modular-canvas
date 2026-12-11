@@ -21,7 +21,8 @@ export type PartWidget =
   | { kind: "memo"; title: string; text: string; fontSize?: "small" | "medium" | "large" }
   | { kind: "todo"; title: string; items: string[]; hideDone?: boolean }
   | { kind: "counter"; title: string; start: number; step: number; min?: number; max?: number }
-  | { kind: "custom"; title: string; html: string }
+  // sources: キャンバスのウィジェットの番号。その中身を枠の中の window.widget.sources で読む
+  | { kind: "custom"; title: string; html: string; sources?: string[] }
   // サイト管理ウィジェット（管理者だけ）
   | { kind: "admin_logs"; title: string; minLevel: "info" | "warn" | "error" }
   | { kind: "admin_logins"; title: string; onlyFailures: boolean }
@@ -88,13 +89,15 @@ export async function streamChat(
   language: Language,
   handlers: StreamHandlers,
   signal: AbortSignal,
+  /** 開いているシート（AI はこのシートのウィジェットを見て答える） */
+  sheetId: string | null = null,
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch("/api/chat", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, language }),
+      body: JSON.stringify({ messages, language, sheetId }),
       signal,
     });
   } catch (err) {

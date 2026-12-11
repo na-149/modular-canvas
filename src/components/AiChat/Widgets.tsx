@@ -7,6 +7,7 @@ import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWi
 import WidgetSettings from "./WidgetSettings";
 import { useCanvasItem } from "../Canvas/canvasItem";
 import { CUSTOM_MIN_ZOOM } from "../Canvas/minSize";
+import { useCanvasSources } from "../Canvas/canvasSources";
 
 /**
  * AI が作ったウィジェットを描く。チャットの中とキャンバスの上の両方で使う。
@@ -176,6 +177,7 @@ function WidgetBody({
           title={widget.title}
           data={state && "data" in state ? state.data : null}
           onSave={(data) => onStateChange({ data })}
+          sources={widget.sources}
         />
       );
     case "admin_logs":
@@ -198,7 +200,9 @@ export function describeWidget(widget: Widget): string {
           ? `, start ${widget.start}, step ${widget.step}`
           : widget.kind === "clock" && widget.timeZone
             ? `, time zone ${widget.timeZone}`
-            : "";
+            : widget.kind === "custom" && widget.sources
+              ? `, reads canvas widgets ${widget.sources.join(", ")}`
+              : "";
   return `[Created a ${widget.kind} widget "${widget.title}"${detail}]`;
 }
 
@@ -592,8 +596,22 @@ const MAX_FRAME_HEIGHT = 480;
  *   widget.data        … 前回保存した値（初めては null）
  *   widget.save(value) … 値を保存する（JSON にできる値、20 KB まで）。親（この画面）に postMessage で届き、
  *                        キャンバスではサーバーに保存される（中身は { data }）
+ *   widget.sources     … sources に書いたキャンバスのウィジェットの今の中身 { 番号: { title, kind, value } }。
+ *                        キャンバスで変わるたびに届き直し、widget.onSources(sources) を呼ぶ
  */
-function CustomWidget({ html, title, data, onSave }: { html: string; title: string; data: unknown; onSave: (data: unknown) => void }) {
+function CustomWidget({
+  html,
+  title,
+  data,
+  onSave,
+  sources,
+}: {
+  html: string;
+  title: string;
+  data: unknown;
+  onSave: (data: unknown) => void;
+  sources?: string[];
+}) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   // キャンバスでは、ウィジェットの幅に合わせて中身を拡大・縮小する（既定の幅で等倍）。
   // 高さを決めたときは、その高さにも収まるようにする
@@ -618,6 +636,25 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
   // 枠に渡すのは、表示したときの値だけ（保存のたびに枠を作り直さない）
   const [initialData] = useState(data);
 
+  // 読むウィジェットの今の中身（JSON の文字列。変わったときだけ枠に送り直す）
+  const canvasWidgets = useCanvasSources();
+  const sourcesJson = useMemo(() => {
+    const result: Record<string, { title: string; kind: string; value: unknown }> = {};
+    for (const id of sources ?? []) {
+      const found = canvasWidgets.find((w) => w.id === id);
+      if (found) result[id] = { title: found.widget.title, kind: found.widget.kind, value: widgetValue(found.widget, found.state) };
+    }
+    return JSON.stringify(result);
+  }, [sources, canvasWidgets]);
+  const sourcesRef = useRef(sourcesJson);
+  const [initialSources] = useState(sourcesJson);
+  const postSources = () => frameRef.current?.contentWindow?.postMessage({ widgetSources: sourcesRef.current }, "*");
+  useEffect(() => {
+    if (sourcesRef.current === sourcesJson) return;
+    sourcesRef.current = sourcesJson;
+    postSources();
+  }, [sourcesJson]);
+
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
@@ -641,8 +678,8 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
   }, []);
 
   const srcDoc = useMemo(
-    () => buildCustomDocument(html, scheme, initialData),
-    [html, scheme, initialData],
+    () => buildCustomDocument(html, scheme, initialData, initialSources),
+    [html, scheme, initialData, initialSources],
   );
 
   return (
@@ -656,6 +693,8 @@ function CustomWidget({ html, title, data, onSave }: { html: string; title: stri
       onLoad={() => {
         loaded.current = true;
         postFit();
+        // 枠を作ってから読み込み終わるまでに変わった中身も届ける
+        if (sourcesRef.current !== initialSources) postSources();
       }}
     />
   );
@@ -667,16 +706,45 @@ const CUSTOM_FIT_WIDTH = 358;
 /** 保存できる値の大きさ（server/src/widgets.js の MAX_CUSTOM_DATA と合わせる） */
 const MAX_CUSTOM_DATA = 20000;
 
-function buildCustomDocument(html: string, scheme: string, data: unknown): string {
+function buildCustomDocument(html: string, scheme: string, data: unknown, sourcesJson: string): string {
   // </script> などで枠の中の script を抜け出せないよう、< を書き換えておく
   const json = JSON.stringify(data ?? null).replace(/</g, "\\u003c");
+  const sources = sourcesJson.replace(/</g, "\\u003c");
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
 <style>:root{color-scheme:${scheme}}html,body{margin:0}body{padding:12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:transparent}</style>
-<script>window.widget={data:${json},save:function(v){var s;try{s=JSON.stringify(v===undefined?null:v)}catch(e){return false}if(s.length>${MAX_CUSTOM_DATA})return false;window.widget.data=JSON.parse(s);parent.postMessage({widgetSave:s},"*");return true}};</script>
+<script>window.widget={data:${json},save:function(v){var s;try{s=JSON.stringify(v===undefined?null:v)}catch(e){return false}if(s.length>${MAX_CUSTOM_DATA})return false;window.widget.data=JSON.parse(s);parent.postMessage({widgetSave:s},"*");return true},sources:${sources},onSources:null};
+window.addEventListener("message",function(e){if(e.source!==parent||!e.data||typeof e.data.widgetSources!=="string")return;var v;try{v=JSON.parse(e.data.widgetSources)}catch(x){return}window.widget.sources=v;if(typeof window.widget.onSources==="function")window.widget.onSources(v)});</script>
 </head><body>${html}
 <script>(function(){var de=document.documentElement,base=0,post=function(){var h=de.getBoundingClientRect().height;parent.postMessage({widgetHeight:Math.ceil(h),widgetNatural:Math.ceil(h/(parseFloat(de.style.zoom)||1))},"*")},fitH=false,fit=function(){if(!base){de.style.zoom="";return}var z=innerWidth/base;if(fitH){de.style.zoom="1";var h=de.getBoundingClientRect().height;if(h>0)z=Math.min(z,innerHeight/h)}de.style.zoom=String(Math.min(3,Math.max(${CUSTOM_MIN_ZOOM},z)))};addEventListener("resize",fit);addEventListener("message",function(e){if(e.source===parent&&e.data&&typeof e.data.widgetFit==="number"){base=e.data.widgetFit;fitH=e.data.fitHeight===true;fit()}});new ResizeObserver(post).observe(de);post();})();</script>
 </body></html>`;
+}
+
+/**
+ * ウィジェットの今の中身を、AI が作ったウィジェットに渡す形にする（server/src/widgets.js の widgetValue と同じ）。
+ *   memo → { text } / todo → { items } / counter → { value } / timer → { seconds }
+ *   custom → widget.save で保存した値 / group → { parts: [{ kind, title, value }] } / それ以外 → null
+ */
+export function widgetValue(widget: Widget, state: WidgetState): unknown {
+  if (widget.kind === "group") {
+    const parts = state && "parts" in state ? state.parts : [];
+    return { parts: widget.items.map((item, i) => ({ kind: item.kind, title: item.title, value: widgetValue(item, parts[i] ?? null) })) };
+  }
+  const s = (state ?? initialPartState(widget)) as PartState;
+  switch (widget.kind) {
+    case "memo":
+      return { text: s && "text" in s ? s.text : widget.text };
+    case "todo":
+      return { items: s && "items" in s ? s.items : [] };
+    case "counter":
+      return { value: s && "value" in s ? s.value : widget.start };
+    case "timer":
+      return { seconds: widget.seconds };
+    case "custom":
+      return s && "data" in s ? s.data : null;
+    default:
+      return null;
+  }
 }
 
 /**

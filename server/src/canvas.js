@@ -299,13 +299,15 @@ export function canvasRouter(jwtSecret) {
         }
         const widget = normalizeClientWidget(body.widget, { admin: true });
         if (!widget) return res.status(400).json({ code: "invalid_widget", message: "ウィジェットの形が正しくありません" });
-        // AI が書いた HTML は設定では変えられない
-        if (widget.kind === "custom") widget.html = current.html;
-        if (widget.kind === GROUP_KIND) {
-          widget.items.forEach((item, i) => {
-            if (item.kind === "custom") item.html = current.items[i].html;
-          });
-        }
+        // AI が書いた HTML と、それが読むウィジェット（sources）は設定では変えられない
+        const keepCustom = (item, before) => {
+          if (item.kind !== "custom") return;
+          item.html = before.html;
+          if (before.sources) item.sources = before.sources;
+          else delete item.sources;
+        };
+        if (widget.kind === "custom") keepCustom(widget, current);
+        if (widget.kind === GROUP_KIND) widget.items.forEach((item, i) => keepCustom(item, current.items[i]));
         next = widget;
         sets.push("widget = ?");
         params.push(JSON.stringify(widget));
