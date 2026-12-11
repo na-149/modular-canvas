@@ -4,7 +4,7 @@ import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
-import WidgetCard, { isWideWidget } from "./Widgets";
+import WidgetCard, { WIDGET_WIDTH, widgetSize } from "./Widgets";
 
 /** 画面の左上からの位置（px） */
 export interface ViewportPoint {
@@ -20,9 +20,6 @@ export interface CanvasDropTarget {
   onHover: (over: boolean | null) => void;
 }
 
-/** ドラッグ中の見本の幅（Canvas.css の .canvas__item と合わせる） */
-const ITEM_WIDTH = 300;
-const WIDE_ITEM_WIDTH = 420;
 /** これだけ動かしたらドラッグとみなす（クリックと区別する） */
 const DRAG_THRESHOLD = 4;
 
@@ -52,7 +49,8 @@ export default function ChatWidgetItem({ widget, state, onWidgetChange, onPlaceW
   // 途中でこの部品が消えても、ドラッグの後始末をする
   useEffect(() => () => cleanup.current?.(), []);
 
-  const width = isWideWidget(widget) ? WIDE_ITEM_WIDTH : ITEM_WIDTH;
+  // ドラッグ中の見本は、キャンバスに置いたときと同じ幅にする
+  const width = WIDGET_WIDTH[widgetSize(widget)];
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, select, textarea, a")) return; // ⚙ や ☆ は押せるように

@@ -3,7 +3,7 @@ import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import WidgetCard, { hasCustomWidget, isWideWidget } from "../AiChat/Widgets";
+import WidgetCard, { widgetSize } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
 import { CanvasItemContext } from "./canvasItem";
 import ResizeHandles, { ResizeView } from "./ResizeHandles";
@@ -446,7 +446,8 @@ function PlacedWidgetView({
       data-widget-id={placed.id}
       className={
         "canvas__item" +
-        (isWideWidget(placed.widget) ? " canvas__item--wide" : hasCustomWidget(placed.widget) ? " canvas__item--custom" : "") +
+        // 幅はウィジェットの種類で決める（まとめたものは中でいちばん大きいものに合わせる）
+        ` canvas__item--${widgetSize(placed.widget)}` +
         (floating ? " canvas__item--dragging" : "") +
         (shown.h !== null ? " canvas__item--fixed-height" : "") +
         (resizeView ? " canvas__item--resizing" : "") +
