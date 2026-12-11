@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
@@ -7,6 +7,8 @@ import AiChat from "../AiChat/AiChat";
 import Canvas from "../Canvas/Canvas";
 import { useCanvas } from "../Canvas/useCanvas";
 import Trash from "../Canvas/Trash";
+import SheetBar from "../Canvas/SheetBar";
+import { useSheets } from "../Canvas/useSheets";
 import FavoritesMenu from "../Favorites/FavoritesMenu";
 import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import AdminWidgetsMenu from "../AdminWidgets/AdminWidgetsMenu";
@@ -29,7 +31,11 @@ interface HomePageProps {
  */
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
-  const canvas = useCanvas(token, onLogout);
+  const newSheetName = useCallback((n: number) => t("sheet.defaultName", { n }), [t]);
+  const sheets = useSheets(token, onLogout, newSheetName);
+  const canvas = useCanvas(token, sheets.activeId, onLogout);
+  /** ウィジェットをドラッグしていて、上にあるシートのタブ */
+  const [sheetHover, setSheetHover] = useState<string | null>(null);
   const favorites = useFavoritesState(token, onLogout);
   const [panel, setPanel] = useState<"chat" | "favorites" | "admin" | null>(null);
   const panelSetter = (name: "chat" | "favorites" | "admin") => (open: boolean) => setPanel(open ? name : null);
@@ -83,7 +89,11 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
           <Canvas
             canvasRef={canvas.canvasRef}
             widgets={canvas.widgets}
-            error={canvas.error ?? favorites.error}
+            pan={canvas.view}
+            onPanChange={canvas.setView}
+            onMoveToSheet={canvas.moveToSheet}
+            onSheetHover={setSheetHover}
+            error={canvas.error ?? sheets.error ?? favorites.error}
             onBringToFront={canvas.bringToFront}
             onMove={canvas.move}
             onResize={canvas.resize}
@@ -96,6 +106,19 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
             onDragStateChange={setDrag}
             onTrashDrop={() => setGulp((n) => n + 1)}
             dropHover={dropHover}
+          />
+
+          {/* 画面の下のシートのタブ（Excel のシートのように切り替える） */}
+          <SheetBar
+            sheets={sheets.sheets}
+            activeId={sheets.activeId}
+            dropTargetId={sheetHover}
+            activeCount={canvas.widgets.length}
+            onSelect={sheets.select}
+            onAdd={sheets.add}
+            onRename={sheets.rename}
+            onRemove={sheets.remove}
+            onHome={() => canvas.setView({ x: 0, y: 0 })}
           />
 
           {canvas.removed && (

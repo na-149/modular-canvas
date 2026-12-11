@@ -5,8 +5,11 @@ import type { Widget, WidgetState } from "./chat";
 
 export interface PlacedWidget {
   id: string;
+  /** 置かれているシート */
+  sheetId: string;
   widget: Widget;
   state: WidgetState;
+  /** シートの原点からの位置（px。果てのないキャンバスなので、マイナスにもなる） */
   x: number;
   y: number;
   /** ふちをドラッグして変えた幅・高さ（px）。null なら既定の大きさ（幅は種類ごと、高さは中身に合わせる） */
@@ -15,7 +18,13 @@ export interface PlacedWidget {
   z: number;
 }
 
-/** code の例: login_required / too_many_widgets / too_many_parts / too_many_favorites / invalid_widget / invalid_state / not_found / failed / network */
+/** キャンバスのシート（画面の下のタブ） */
+export interface Sheet {
+  id: string;
+  name: string;
+}
+
+/** code の例: login_required / too_many_widgets / too_many_sheets / last_sheet / sheet_not_found / too_many_parts / too_many_favorites / invalid_widget / invalid_state / not_found / failed / network */
 export class CanvasError extends Error {
   constructor(
     public readonly code: string,
@@ -47,16 +56,39 @@ async function call<T>(token: string, method: string, path: string, body?: unkno
   return data as T;
 }
 
-export const listWidgets = (token: string) =>
-  call<{ widgets: PlacedWidget[] }>(token, "GET", "/widgets").then((r) => r.widgets);
+/* ---------- シート ---------- */
 
-export const placeWidget = (token: string, widget: Widget, state: WidgetState, x: number, y: number, size?: { w: number | null; h: number | null }) =>
-  call<{ widget: PlacedWidget }>(token, "POST", "/widgets", { widget, state: state ?? undefined, x, y, ...size }).then((r) => r.widget);
+/** 自分のシート（タブの並び順）。1 枚もなければ defaultName で 1 枚作られる */
+export const listSheets = (token: string, defaultName: string) =>
+  call<{ sheets: Sheet[] }>(token, "GET", `/sheets?defaultName=${encodeURIComponent(defaultName)}`).then((r) => r.sheets);
+
+export const createSheet = (token: string, name: string) => call<{ sheet: Sheet }>(token, "POST", "/sheets", { name }).then((r) => r.sheet);
+
+export const renameSheet = (token: string, id: string, name: string) =>
+  call<{ sheet: Sheet }>(token, "PATCH", `/sheets/${id}`, { name }).then((r) => r.sheet);
+
+/** シートを消す（中のウィジェットも消える） */
+export const deleteSheet = (token: string, id: string) => call<void>(token, "DELETE", `/sheets/${id}`);
+
+/* ---------- ウィジェット ---------- */
+
+export const listWidgets = (token: string, sheetId: string) =>
+  call<{ widgets: PlacedWidget[] }>(token, "GET", `/widgets?sheet=${encodeURIComponent(sheetId)}`).then((r) => r.widgets);
+
+export const placeWidget = (
+  token: string,
+  sheetId: string,
+  widget: Widget,
+  state: WidgetState,
+  x: number,
+  y: number,
+  size?: { w: number | null; h: number | null },
+) => call<{ widget: PlacedWidget }>(token, "POST", "/widgets", { sheetId, widget, state: state ?? undefined, x, y, ...size }).then((r) => r.widget);
 
 export const updateWidget = (
   token: string,
   id: string,
-  change: { x?: number; y?: number; w?: number | null; h?: number | null; front?: boolean; state?: WidgetState; widget?: Widget },
+  change: { x?: number; y?: number; w?: number | null; h?: number | null; front?: boolean; state?: WidgetState; widget?: Widget; sheetId?: string },
 ) => call<{ widget: PlacedWidget }>(token, "PATCH", `/widgets/${id}`, change).then((r) => r.widget);
 
 export const removeWidget = (token: string, id: string) => call<void>(token, "DELETE", `/widgets/${id}`);

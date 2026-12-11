@@ -61,13 +61,13 @@ export default function ResizeHandles({ itemRef, view, minW, minH, onPreview, on
     if (edge.includes("e")) next.w = clamp(start.w + dx, minW);
     if (edge.includes("s")) next.h = clamp(start.h + dy, minH);
     if (edge.includes("w")) {
-      // 左のふち：右のふちを動かさない（キャンバスの左端より外には出さない）
-      const w = clamp(Math.min(start.w - dx, start.w + start.x), minW);
+      // 左のふち：右のふちを動かさない
+      const w = clamp(start.w - dx, minW);
       next.w = w;
       next.x = start.x + start.w - w;
     }
     if (edge.includes("n")) {
-      const h = clamp(Math.min(start.h - dy, start.h + start.y), minH);
+      const h = clamp(start.h - dy, minH);
       next.h = h;
       next.y = start.y + start.h - h;
     }

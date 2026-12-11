@@ -1,4 +1,4 @@
-import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useMemo, useRef, useState } from "react";
+import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useMemo, useRef, useState, WheelEvent } from "react";
 import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
@@ -8,11 +8,20 @@ import { isOverTrash } from "./Trash";
 import { CanvasItemContext } from "./canvasItem";
 import ResizeHandles, { ResizeView } from "./ResizeHandles";
 import { MAX_SIZE, minWidgetSize } from "./minSize";
+import type { CanvasView } from "./useCanvas";
 import "./Canvas.css";
+import "./CanvasView.css";
 
 interface CanvasProps {
   canvasRef: RefObject<HTMLElement | null>;
   widgets: PlacedWidget[];
+  /** いま見ている場所（画面の左上に来る、シートの原点からの位置） */
+  pan: CanvasView;
+  onPanChange: (pan: CanvasView) => void;
+  /** ウィジェットを画面の下のシートのタブまでドラッグして離したとき（そのシートへ移す） */
+  onMoveToSheet: (id: string, sheetId: string) => void;
+  /** ドラッグ中に、シートのタブの上に入った・出たとき（タブの強調表示に使う） */
+  onSheetHover: (sheetId: string | null) => void;
   error: MessageKey | null;
   onBringToFront: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
@@ -46,6 +55,10 @@ interface MergeHover {
   full: boolean;
 }
 
+/** 矢印キーでキャンバスの見る場所を動かす幅（Shift を押しながらだと大きく） */
+const PAN_STEP = 64;
+const PAN_STEP_LARGE = 320;
+
 /** 矢印キーで動かす幅（Shift を押しながらだと大きく） */
 const KEY_STEP = 16;
 const KEY_STEP_LARGE = 64;
@@ -56,10 +69,16 @@ const KEY_STEP_LARGE = 64;
  * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（すぐに「元に戻す」ができる）。
  * ほかのウィジェットの上までドラッグして離すと、1 枚にまとまる（見出しの「分ける」で元に戻せる）。
  * ふちをドラッグすると大きさを変えられる（見出しを選んで Alt + 矢印キーでも。ふちのダブルクリックで元の大きさ）。
+ * キャンバスには果てがない。何もない所をドラッグするか、ホイール（Shift で横）・矢印キーで見る場所を動かす。
+ * 画面の下のシートのタブまでドラッグして離すと、そのシートへ移る。
  */
 export default function Canvas({
   canvasRef,
   widgets,
+  pan,
+  onPanChange,
+  onMoveToSheet,
+  onSheetHover,
   error,
   onBringToFront,
   onMove,
@@ -88,11 +107,59 @@ export default function Canvas({
     }
     return null;
   };
+  /** 何もない所をドラッグして、見る場所を動かしている途中 */
+  const panDrag = useRef<{ pointerX: number; pointerY: number; start: CanvasView } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const onlyBackground = (target: EventTarget) => !(target as HTMLElement).closest(".canvas__item, .canvas__error, .canvas__drop-hint");
+  const onPanStart = (e: PointerEvent<HTMLElement>) => {
+    if ((e.button !== 0 && e.button !== 1) || !onlyBackground(e.target)) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panDrag.current = { pointerX: e.clientX, pointerY: e.clientY, start: pan };
+    setPanning(true);
+  };
+  const onPanMove = (e: PointerEvent<HTMLElement>) => {
+    const d = panDrag.current;
+    if (!d) return;
+    onPanChange({ x: d.start.x - (e.clientX - d.pointerX), y: d.start.y - (e.clientY - d.pointerY) });
+  };
+  const onPanEnd = () => {
+    panDrag.current = null;
+    setPanning(false);
+  };
+  const onWheel = (e: WheelEvent<HTMLElement>) => {
+    // ウィジェットの中（一覧のスクロールなど）と、Ctrl（ブラウザの拡大）はそのまま
+    if (e.ctrlKey || !onlyBackground(e.target)) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit;
+    const dy = (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit;
+    onPanChange({ x: pan.x + dx, y: pan.y + dy });
+  };
+  const onCanvasKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const step = e.shiftKey ? PAN_STEP_LARGE : PAN_STEP;
+    const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const d = delta[e.key];
+    if (!d) return;
+    e.preventDefault();
+    onPanChange({ x: pan.x + d[0], y: pan.y + d[1] });
+  };
+
   return (
     <main
       ref={canvasRef}
-      className={`home__main canvas${dropHover !== null ? " canvas--drop-ready" : ""}${dropHover ? " canvas--drop-over" : ""}`}
+      className={`home__main canvas${dropHover !== null ? " canvas--drop-ready" : ""}${dropHover ? " canvas--drop-over" : ""}${panning ? " canvas--panning" : ""}`}
       aria-label={t("common.canvas")}
+      title={t("canvas.panHint")}
+      tabIndex={0}
+      // 点の模様も一緒に動かして、動いたことが分かるようにする
+      style={{ backgroundPosition: `${-pan.x}px ${-pan.y}px` }}
+      onPointerDown={onPanStart}
+      onPointerMove={onPanMove}
+      onPointerUp={onPanEnd}
+      onPointerCancel={onPanEnd}
+      onWheel={onWheel}
+      onKeyDown={onCanvasKeyDown}
     >
       {dropHover !== null && (
         <p className="canvas__drop-hint" aria-hidden="true">
@@ -103,6 +170,9 @@ export default function Canvas({
         <PlacedWidgetView
           key={w.id}
           placed={w}
+          pan={pan}
+          onMoveToSheet={onMoveToSheet}
+          onSheetHover={onSheetHover}
           onBringToFront={onBringToFront}
           onMove={onMove}
           onResize={onResize}
@@ -144,6 +214,9 @@ interface PlacedWidgetViewProps
     | "trashRef"
     | "onDragStateChange"
     | "onTrashDrop"
+    | "pan"
+    | "onMoveToSheet"
+    | "onSheetHover"
   > {
   placed: PlacedWidget;
   findMergeTarget: (sourceId: string, clientX: number, clientY: number) => MergeHover | null;
@@ -164,6 +237,9 @@ const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion:
  */
 function PlacedWidgetView({
   placed,
+  pan,
+  onMoveToSheet,
+  onSheetHover,
   canvasRef,
   onBringToFront,
   onMove,
@@ -198,7 +274,10 @@ function PlacedWidgetView({
     moved: boolean;
     overTrash: boolean;
     merge: MergeHover | null;
+    /** 上にあるシートのタブ（離すとそのシートへ移す） */
+    sheet: string | null;
   } | null>(null);
+  const [toSheet, setToSheet] = useState(false);
   const [merging, setMerging] = useState(false);
   /** ふちをドラッグして大きさを変えている途中の見た目（離すまでは画面だけ変える） */
   const [resizeView, setResizeView] = useState<ResizeView | null>(null);
@@ -230,6 +309,7 @@ function PlacedWidgetView({
       moved: false,
       overTrash: false,
       merge: null,
+      sheet: null,
     };
     onBringToFront(placed.id);
   };
@@ -245,7 +325,15 @@ function PlacedWidgetView({
     d.moved = true;
     d.overTrash = over;
     setOverTrash(over);
-    const merge = over ? null : findMergeTarget(placed.id, e.clientX, e.clientY);
+    // 画面の下のシートのタブの上か（開いているシートのタブは除く）
+    const tab = over
+      ? null
+      : (document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>("[data-sheet-id]")).find(Boolean) ?? null);
+    const sheet = tab && tab.dataset.sheetId !== placed.sheetId ? tab.dataset.sheetId! : null;
+    if (sheet !== d.sheet) onSheetHover(sheet);
+    d.sheet = sheet;
+    setToSheet(!!sheet);
+    const merge = over || sheet ? null : findMergeTarget(placed.id, e.clientX, e.clientY);
     if (merge?.targetId !== d.merge?.targetId || merge?.full !== d.merge?.full) onMergeHover(merge);
     d.merge = merge;
     setMerging(!!merge && !merge.full);
@@ -259,6 +347,15 @@ function PlacedWidgetView({
     onDragStateChange({ dragging: false, overTrash: false });
     if (d.merge) onMergeHover(null);
     setMerging(false);
+    if (d.sheet) onSheetHover(null);
+    setToSheet(false);
+
+    if (drop && d.sheet) {
+      // シートのタブの上で離した：そのシートへ移す（このシートからは消える）
+      setDragView(null);
+      onMoveToSheet(placed.id, d.sheet);
+      return;
+    }
 
     if (drop && d.merge && !d.merge.full && !d.overTrash) {
       // ほかのウィジェットの上で離した：1 枚にまとめる（このウィジェットは消え、相手の場所に入る）
@@ -291,7 +388,8 @@ function PlacedWidgetView({
       const canvas = canvasRef.current;
       if (canvas) {
         const c = canvas.getBoundingClientRect();
-        onMove(placed.id, dragView.left - c.left - canvas.clientLeft + canvas.scrollLeft, dragView.top - c.top - canvas.clientTop + canvas.scrollTop);
+        // 見えている所より上には置かない（上部バーの上で離しても、見失わないように）
+        onMove(placed.id, dragView.left - c.left - canvas.clientLeft + pan.x, Math.max(pan.y, dragView.top - c.top - canvas.clientTop + pan.y));
       }
     }
     setOverTrash(false);
@@ -340,7 +438,7 @@ function PlacedWidgetView({
         height: placed.h ?? undefined,
         transform: disposing ? `translate(${disposing.dx}px, ${disposing.dy}px) scale(0.05) rotate(-12deg)` : undefined,
       }
-    : { left: shown.x, top: shown.y, width: shown.w ?? undefined, height: shown.h ?? undefined, zIndex: placed.z };
+    : { left: shown.x - pan.x, top: shown.y - pan.y, width: shown.w ?? undefined, height: shown.h ?? undefined, zIndex: placed.z };
 
   return (
     <div
@@ -355,6 +453,7 @@ function PlacedWidgetView({
         (overTrash ? " canvas__item--trash" : "") +
         (disposing ? " canvas__item--disposing" : "") +
         (merging ? " canvas__item--merging" : "") +
+        (toSheet ? " canvas__item--to-sheet" : "") +
         (mergeState ? ` canvas__item--merge-${mergeState}` : "")
       }
       style={style}

@@ -12,6 +12,23 @@ const FIRST_OFFSET = 32;
 /** 削除したあと「元に戻す」を出しておく時間 */
 const UNDO_MS = 6000;
 
+/** キャンバスのどこを見ているか（画面の左上に来る、シートの原点からの位置）。シートごとに覚えておく */
+export interface CanvasView {
+  x: number;
+  y: number;
+}
+const viewKey = (sheetId: string) => `mc.canvasView.${sheetId}`;
+function loadView(sheetId: string | null): CanvasView {
+  if (!sheetId) return { x: 0, y: 0 };
+  try {
+    const v = JSON.parse(localStorage.getItem(viewKey(sheetId)) ?? "null");
+    if (Number.isFinite(v?.x) && Number.isFinite(v?.y)) return { x: v.x, y: v.y };
+  } catch {
+    /* 読めなければ原点から */
+  }
+  return { x: 0, y: 0 };
+}
+
 export function canvasErrorKey(err: unknown): MessageKey {
   if (err instanceof CanvasError) {
     if (err.code === "too_many_widgets") return "canvas.errorTooMany";
@@ -23,11 +40,18 @@ export function canvasErrorKey(err: unknown): MessageKey {
 }
 
 /**
- * キャンバスに置いたウィジェットを読み込み、置く・動かす・中身や設定を保存する・取り除く。
+ * 開いているシートに置いたウィジェットを読み込み、置く・動かす・中身や設定を保存する・取り除く・別のシートへ移す。
  * 画面はすぐに変え、サーバーへの保存は後ろで行う（失敗したら知らせる）。
+ * キャンバスには果てがなく、view（いま見ている場所）を動かして見渡す。
  */
-export function useCanvas(token: string, onLoginRequired: () => void) {
+export function useCanvas(token: string, sheetId: string | null, onLoginRequired: () => void) {
   const [widgets, setWidgets] = useState<PlacedWidget[]>([]);
+  const [view, setViewState] = useState<CanvasView>(() => loadView(sheetId));
+  const viewRef = useRef(view);
+  const sheetRef = useRef(sheetId);
+  useEffect(() => {
+    sheetRef.current = sheetId;
+  }, [sheetId]);
   const [error, setError] = useState<MessageKey | null>(null);
   /** キャンバスの要素（新しく置くときに、いま見えている場所の左上を基準にする） */
   const canvasRef = useRef<HTMLElement>(null);
@@ -49,9 +73,15 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [onLoginRequired],
   );
 
+  // シートを切り替えたら、そのシートのウィジェットと、前に見ていた場所を読み込む
   useEffect(() => {
+    const v = loadView(sheetId);
+    viewRef.current = v;
+    setViewState(v);
+    setWidgets([]);
+    if (!sheetId) return;
     let cancelled = false;
-    listWidgets(token).then(
+    listWidgets(token, sheetId).then(
       (list) => {
         if (cancelled) return;
         setWidgets(list);
@@ -62,7 +92,15 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     return () => {
       cancelled = true;
     };
-  }, [token, fail]);
+  }, [token, sheetId, fail]);
+
+  /** 見ている場所を変える（キャンバスの何もない所をドラッグ・ホイール） */
+  const setView = useCallback((v: CanvasView) => {
+    const next = { x: Math.round(v.x), y: Math.round(v.y) };
+    viewRef.current = next;
+    setViewState(next);
+    if (sheetRef.current) localStorage.setItem(viewKey(sheetRef.current), JSON.stringify(next));
+  }, []);
 
   // 知らせは少したったら消す
   useEffect(() => {
@@ -109,19 +147,22 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
   const place = useCallback(
     async (widget: Widget, state: WidgetState, at?: { left: number; top: number }): Promise<MessageKey | null> => {
       const el = canvasRef.current;
+      const sheet = sheetRef.current;
+      if (!sheet) return "canvas.errorFailed";
       let x: number;
       let y: number;
       if (at && el) {
-        const r = el.getBoundingClientRect();
-        x = Math.max(0, Math.round(at.left - r.left - el.clientLeft + el.scrollLeft));
-        y = Math.max(0, Math.round(at.top - r.top - el.clientTop + el.scrollTop));
+        const p = toCanvasPoint(el, viewRef.current, at.left, at.top);
+        x = p.x;
+        y = p.y;
       } else {
         const offset = FIRST_OFFSET + CASCADE_STEP * (nextSlot.current++ % CASCADE_COUNT);
-        x = (el?.scrollLeft ?? 0) + offset;
-        y = (el?.scrollTop ?? 0) + offset;
+        x = viewRef.current.x + offset;
+        y = viewRef.current.y + offset;
       }
       try {
-        const placed = await placeWidget(token, widget, state, x, y);
+        const placed = await placeWidget(token, sheet, widget, state, x, y);
+        if (placed.sheetId !== sheetRef.current) return null; // 置いているあいだに別のシートに切り替えた
         setWidgets((prev) => [...prev, placed]);
         return null;
       } catch (err) {
@@ -147,8 +188,8 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
 
   const move = useCallback(
     (id: string, x: number, y: number) => {
-      x = Math.max(0, Math.round(x));
-      y = Math.max(0, Math.round(y));
+      x = Math.round(x);
+      y = Math.round(y);
       setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, x, y } : w)));
       updateWidget(token, id, { x, y, front: true }).catch(fail);
     },
@@ -233,6 +274,23 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     [token, fail, saveStateNow],
   );
 
+  /** 別のシートへ移す（このシートからはすぐに消し、移せなかったら元に戻す） */
+  const moveToSheet = useCallback(
+    async (id: string, targetSheetId: string) => {
+      const target = widgetsRef.current.find((w) => w.id === id);
+      if (!target || target.sheetId === targetSheetId) return;
+      setWidgets((prev) => prev.filter((w) => w.id !== id));
+      try {
+        await saveStateNow(id);
+        await updateWidget(token, id, { sheetId: targetSheetId });
+      } catch (err) {
+        if (sheetRef.current === target.sheetId) setWidgets((prev) => (prev.some((w) => w.id === id) ? prev : [...prev, target]));
+        fail(err);
+      }
+    },
+    [token, fail, saveStateNow],
+  );
+
   /** 削除する（確かめずにすぐ消し、少しのあいだ「元に戻す」を出す） */
   const remove = useCallback(
     (id: string) => {
@@ -267,8 +325,8 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     if (!target) return;
     setRemoved(null);
     try {
-      const placed = await placeWidget(token, target.widget, target.state, target.x, target.y, { w: target.w, h: target.h });
-      setWidgets((prev) => [...prev, placed]);
+      const placed = await placeWidget(token, target.sheetId, target.widget, target.state, target.x, target.y, { w: target.w, h: target.h });
+      if (placed.sheetId === sheetRef.current) setWidgets((prev) => [...prev, placed]);
     } catch (err) {
       fail(err);
     }
@@ -286,6 +344,9 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     widgets,
     error,
     canvasRef,
+    view,
+    setView,
+    moveToSheet,
     place,
     isCanvasPoint,
     bringToFront,
@@ -300,4 +361,10 @@ export function useCanvas(token: string, onLoginRequired: () => void) {
     undoRemove,
     dismissUndo,
   };
+}
+
+/** 画面の点（左上から）を、シートの原点からの位置に直す */
+export function toCanvasPoint(canvas: HTMLElement, view: CanvasView, clientX: number, clientY: number): CanvasView {
+  const r = canvas.getBoundingClientRect();
+  return { x: Math.round(clientX - r.left - canvas.clientLeft + view.x), y: Math.round(clientY - r.top - canvas.clientTop + view.y) };
 }

@@ -1,0 +1,240 @@
+/* ===== 果てのないキャンバス =====
+   スクロールではなく、見る場所（Canvas.tsx の pan）を動かして見渡す。何もない所をドラッグすると動く */
+.canvas {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none; /* タッチでドラッグしたときも、画面ごとスクロールせずにキャンバスを動かす */
+  outline: none;
+}
+
+.canvas:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.canvas--panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.canvas__item {
+  cursor: auto;
+}
+
+/* シートのタブの上までドラッグしたとき：つかんでいる点に向かって小さくし、下のタブが見えるようにする */
+.canvas__item--to-sheet {
+  opacity: 0.6;
+  transform: scale(0.3);
+}
+
+/* 下のシートのタブに重ならないよう、知らせを少し上に出す */
+.canvas__toast {
+  bottom: 56px;
+}
+
+.canvas__error {
+  bottom: 52px;
+}
+
+/* ===== シートのタブ（画面の下。Excel のシートのように切り替える） ===== */
+.sheets {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  flex: none;
+  min-height: 38px;
+  padding: 0 8px;
+  background: var(--c-surface);
+  border-top: 1px solid var(--c-border);
+}
+
+.sheets__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sheets__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.sheets__tab-btn {
+  max-width: 180px;
+  height: 100%;
+  padding: 0 12px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.sheets__tab:hover {
+  background: var(--c-brand-soft);
+}
+
+.sheets__tab--active {
+  background: var(--c-bg, transparent);
+  border-bottom-color: var(--c-brand);
+}
+
+.sheets__tab--active .sheets__tab-btn {
+  padding-right: 4px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* ウィジェットをドラッグしてタブの上に来たとき */
+.sheets__tab--drop {
+  background: var(--c-brand-soft);
+  outline: 2px dashed var(--c-brand);
+  outline-offset: -3px;
+}
+
+.sheets__tab-btn:focus-visible,
+.sheets__more:focus-visible,
+.sheets__add:focus-visible,
+.sheets__home:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.sheets__more {
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sheets__more:hover {
+  color: var(--c-text);
+  background: var(--c-brand-soft);
+}
+
+.sheets__rename {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 4px;
+}
+
+.sheets__rename-input {
+  width: 140px;
+  height: 26px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand);
+  border-radius: var(--radius-sm);
+}
+
+.sheets__add {
+  flex: none;
+  width: 32px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sheets__add:hover {
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+}
+
+.sheets__spacer {
+  flex: 1;
+}
+
+.sheets__home {
+  flex: none;
+  align-self: center;
+  height: 26px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sheets__home:hover {
+  color: var(--c-text);
+}
+
+/* タブのメニュー（名前の変更・削除） */
+.sheets__menu {
+  position: fixed;
+  z-index: 70;
+  display: grid;
+  min-width: 160px;
+  max-width: 260px;
+  padding: 4px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.sheets__menu-note {
+  margin: 4px 8px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text);
+}
+
+.sheets__menu-item {
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sheets__menu-item:hover:not(:disabled) {
+  background: var(--c-brand-soft);
+}
+
+.sheets__menu-item:disabled {
+  color: var(--c-text-muted);
+  cursor: not-allowed;
+}
+
+.sheets__menu-item--danger:not(:disabled) {
+  color: var(--c-danger);
+}
+
+.sheets__menu-item--danger:hover:not(:disabled) {
+  background: var(--c-danger-bg);
+}
