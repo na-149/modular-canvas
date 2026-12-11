@@ -25,6 +25,11 @@ interface SettingsMenuProps {
   user: SessionUser;
   /** サーバーで自分の情報が変わったとき（ヘッダーの表示名などを更新する） */
   onUserUpdated: (user: SessionUser) => void;
+  /**
+   * ほかの所（アカウントのメニューの「アカウント設定」など）から開くときの合図。
+   * 値が変わるたびに、tab のタブでパネルを開く
+   */
+  openRequest?: { tab: SettingsTab; at: number } | null;
 }
 
 /**
@@ -32,10 +37,17 @@ interface SettingsMenuProps {
  *   一般: 言語・外観（ライト / ダーク）
  *   アカウント: 自分の情報の確認と変更（変更は今のパスワードで本人確認してから）
  */
-export default function SettingsMenu({ token, user, onUserUpdated }: SettingsMenuProps) {
+export default function SettingsMenu({ token, user, onUserUpdated, openRequest }: SettingsMenuProps) {
   const { t } = usePreferences();
   const [open, setOpen] = useState(false);
+  const [initialTab, setInitialTab] = useState<SettingsTab>("general");
   const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!openRequest) return;
+    setInitialTab(openRequest.tab);
+    setOpen(true);
+  }, [openRequest]);
 
   const close = () => {
     setOpen(false);
@@ -48,7 +60,10 @@ export default function SettingsMenu({ token, user, onUserUpdated }: SettingsMen
         ref={buttonRef}
         type="button"
         className="settings-gear"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setInitialTab("general");
+          setOpen(true);
+        }}
         aria-label={t("settings.open")}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -56,16 +71,23 @@ export default function SettingsMenu({ token, user, onUserUpdated }: SettingsMen
       >
         <GearIcon />
       </button>
-      {open && createPortal(<SettingsPanel token={token} user={user} onUserUpdated={onUserUpdated} onClose={close} />, document.body)}
+      {open && createPortal(<SettingsPanel token={token} user={user} onUserUpdated={onUserUpdated} onClose={close} initialTab={initialTab} />, document.body)}
     </>
   );
 }
 
-type Tab = "general" | "account";
+export type SettingsTab = "general" | "account";
+type Tab = SettingsTab;
 
-function SettingsPanel({ token, user, onUserUpdated, onClose }: SettingsMenuProps & { onClose: () => void }) {
+function SettingsPanel({
+  token,
+  user,
+  onUserUpdated,
+  onClose,
+  initialTab,
+}: SettingsMenuProps & { onClose: () => void; initialTab: Tab }) {
   const { t } = usePreferences();
-  const [tab, setTab] = useState<Tab>("general");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 

@@ -1,0 +1,258 @@
+/* ===== 上部バーのアカウントのアイコンとメニュー ===== */
+.account {
+  position: relative;
+  flex: none;
+}
+
+.account__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 4px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.account__trigger:hover,
+.account__trigger--open {
+  background: var(--c-surface-muted);
+  border-color: var(--c-border);
+}
+
+.account__trigger:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.account__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+  border-radius: 50%;
+}
+
+.account__avatar--large {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.account__name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account__chevron {
+  flex: none;
+  color: var(--c-text-muted);
+  transition: transform 0.15s;
+}
+
+.account__trigger--open .account__chevron {
+  transform: rotate(180deg);
+}
+
+.account__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 80;
+  width: 260px;
+  padding: 6px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.account__profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 12px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.account__who {
+  min-width: 0;
+}
+
+.account__profile-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.account__badge {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-brand);
+  background: var(--c-brand-soft);
+  border-radius: 999px;
+}
+
+.account__detail {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account__items {
+  display: grid;
+  padding-top: 6px;
+}
+
+.account__item {
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.account__item:hover,
+.account__item:focus-visible {
+  background: var(--c-surface-muted);
+  outline: none;
+}
+
+.account__item--logout {
+  color: var(--c-danger);
+}
+
+.account__item--logout:hover,
+.account__item--logout:focus-visible {
+  background: var(--c-danger-bg);
+}
+
+@media (max-width: 480px) {
+  .account__name {
+    display: none;
+  }
+}
+
+/* ===== ログアウトの確認画面 ===== */
+.logout-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  animation: logout-confirm-fade 0.15s ease-out;
+}
+
+.logout-confirm__dialog {
+  width: min(380px, 100%);
+  padding: 22px 22px 18px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.25);
+  animation: logout-confirm-pop 0.18s ease-out;
+}
+
+.logout-confirm__title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.logout-confirm__body {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-muted);
+}
+
+.logout-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.logout-confirm__btn {
+  height: 34px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.logout-confirm__btn:hover {
+  background: var(--c-surface-muted);
+}
+
+.logout-confirm__btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.logout-confirm__btn--primary {
+  color: #fff;
+  background: var(--c-danger);
+  border-color: var(--c-danger);
+}
+
+.logout-confirm__btn--primary:hover {
+  background: var(--c-danger);
+  filter: brightness(0.92);
+}
+
+@keyframes logout-confirm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes logout-confirm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logout-confirm,
+  .logout-confirm__dialog {
+    animation: none;
+  }
+
+  .account__chevron {
+    transition: none;
+  }
+}

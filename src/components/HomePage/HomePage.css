@@ -34,18 +34,6 @@
   font-size: 13px;
 }
 
-.home__avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--c-brand);
-  background: var(--c-brand-soft);
-  border-radius: 50%;
-}
-
 .home__btn {
   display: inline-flex;
   align-items: center;
@@ -80,8 +68,3 @@
 
 
 
-@media (max-width: 480px) {
-  .home__name {
-    display: none;
-  }
-}

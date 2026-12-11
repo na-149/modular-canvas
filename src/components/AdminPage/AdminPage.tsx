@@ -11,7 +11,8 @@ import {
   openAdminStream,
   ServerLog,
 } from "../../api/admin";
-import SettingsMenu from "../Settings/SettingsMenu";
+import SettingsMenu, { SettingsTab } from "../Settings/SettingsMenu";
+import AccountMenu from "../AccountMenu/AccountMenu";
 import "./AdminPage.css";
 
 interface AdminPageProps {
@@ -50,6 +51,8 @@ export default function AdminPage({ token, user, onUserUpdated, onLogout }: Admi
   const [userFilter, setUserFilter] = useState<AdminUser | null>(null);
   /** 別のタブを見ている間に届いた件数 */
   const [unread, setUnread] = useState<Record<Tab, number>>({ live: 0, logins: 0, users: 0 });
+  /** アカウントのメニューの「アカウント設定」から、設定パネルをアカウントのタブで開く */
+  const [settingsRequest, setSettingsRequest] = useState<{ tab: SettingsTab; at: number } | null>(null);
 
   const tabRef = useRef(tab);
   tabRef.current = tab;
@@ -137,11 +140,12 @@ export default function AdminPage({ token, user, onUserUpdated, onLogout }: Admi
           <Link to="/" className="admin__btn">
             ホームへ
           </Link>
-          <span className="admin__name">{user.name}</span>
-          <button type="button" className="admin__btn" onClick={onLogout}>
-            ログアウト
-          </button>
-          <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
+          <AccountMenu
+            user={user}
+            onOpenSettings={() => setSettingsRequest({ tab: "account", at: Date.now() })}
+            onLogout={onLogout}
+          />
+          <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} openRequest={settingsRequest} />
         </div>
       </header>
 

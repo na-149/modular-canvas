@@ -2,7 +2,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import SettingsMenu from "../Settings/SettingsMenu";
+import SettingsMenu, { SettingsTab } from "../Settings/SettingsMenu";
+import AccountMenu from "../AccountMenu/AccountMenu";
 import AiChat from "../AiChat/AiChat";
 import Canvas from "../Canvas/Canvas";
 import { useCanvas } from "../Canvas/useCanvas";
@@ -33,6 +34,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   const { t } = usePreferences();
   const newSheetName = useCallback((n: number) => t("sheet.defaultName", { n }), [t]);
   const sheets = useSheets(token, onLogout, newSheetName);
+  /** アカウントのメニューの「アカウント設定」から、設定パネルをアカウントのタブで開く */
+  const [settingsRequest, setSettingsRequest] = useState<{ tab: SettingsTab; at: number } | null>(null);
   const canvas = useCanvas(token, sheets.activeId, onLogout);
   /** ウィジェットをドラッグしていて、上にあるシートのタブ */
   const [sheetHover, setSheetHover] = useState<string | null>(null);
@@ -74,14 +77,12 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                   {t("common.adminConsole")}
                 </Link>
               )}
-              <span className="home__avatar" aria-hidden="true">
-                {user.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="home__name">{user.name}</span>
-              <button type="button" className="home__btn" onClick={onLogout}>
-                {t("common.logout")}
-              </button>
-              <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} />
+              <AccountMenu
+                user={user}
+                onOpenSettings={() => setSettingsRequest({ tab: "account", at: Date.now() })}
+                onLogout={onLogout}
+              />
+              <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} openRequest={settingsRequest} />
             </div>
           </header>
 

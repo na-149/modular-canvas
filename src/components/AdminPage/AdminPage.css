@@ -493,7 +493,6 @@
 }
 
 @media (max-width: 640px) {
-  .admin__name,
   .admin__status {
     display: none;
   }
