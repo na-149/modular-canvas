@@ -13,6 +13,9 @@ import { useSheets } from "../Canvas/useSheets";
 import FavoritesMenu from "../Favorites/FavoritesMenu";
 import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import AdminWidgetsMenu from "../AdminWidgets/AdminWidgetsMenu";
+import FriendsMenu from "../Friends/FriendsMenu";
+import FriendInvite from "../Friends/FriendInvite";
+import { useFriends } from "../Friends/useFriends";
 import { SessionTokenProvider } from "../../auth/SessionTokenContext";
 import { CanvasSourcesProvider } from "../Canvas/canvasSources";
 import "./HomePage.css";
@@ -31,6 +34,8 @@ interface HomePageProps {
  * AI チャット・お気に入り・管理ウィジェットのパネルは同じ場所に開くので、どれか 1 つだけを開く。
  * バーの真ん中にはゴミ箱を置く。キャンバスのウィジェットをドラッグしているあいだは強調して、ここに捨てられることを知らせる。
  */
+type Panel = "chat" | "favorites" | "admin" | "friends";
+
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
   const newSheetName = useCallback((n: number) => t("sheet.defaultName", { n }), [t]);
@@ -41,8 +46,14 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   /** ウィジェットをドラッグしていて、上にあるシートのタブ */
   const [sheetHover, setSheetHover] = useState<string | null>(null);
   const favorites = useFavoritesState(token, onLogout);
-  const [panel, setPanel] = useState<"chat" | "favorites" | "admin" | null>(null);
-  const panelSetter = (name: "chat" | "favorites" | "admin") => (open: boolean) => setPanel(open ? name : null);
+  const friends = useFriends(token, user.id, onLogout);
+  const [panel, setPanelState] = useState<Panel | null>(null);
+  // 友達のパネルを閉じたら開いていたチャットも閉じる（閉じている間に届いたものを未読に数えるため）
+  const setPanel = (next: Panel | null) => {
+    if (next !== "friends") friends.openChat(null);
+    setPanelState(next);
+  };
+  const panelSetter = (name: Panel) => (open: boolean) => setPanel(open ? name : null);
   const trashRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState({ dragging: false, overTrash: false });
   const [gulp, setGulp] = useState(0);
@@ -71,6 +82,7 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                   onOpenChange={panelSetter("chat")}
                   sheetId={sheets.activeId}
                 />
+                <FriendsMenu token={token} myId={user.id} friends={friends} open={panel === "friends"} onOpenChange={panelSetter("friends")} />
                 <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
                 {user.role === "admin" && (
                   <AdminWidgetsMenu open={panel === "admin"} onOpenChange={panelSetter("admin")} onPlaceWidget={canvas.place} />
@@ -88,6 +100,16 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                 <SettingsMenu token={token} user={user} onUserUpdated={onUserUpdated} openRequest={settingsRequest} />
               </div>
             </header>
+
+            {/* 友達追加の URL から来たときの確認。追加したらその人とのチャットを開く */}
+            <FriendInvite
+              token={token}
+              onAdded={(userId) => {
+                friends.reload();
+                setPanelState("friends");
+                friends.openChat(userId);
+              }}
+            />
 
             {/* キャンバス。置くのは AI チャットから「キャンバスに置く」を押したウィジェットだけ */}
             <Canvas
