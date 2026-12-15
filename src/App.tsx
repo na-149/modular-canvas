@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import LoginPage from "./components/LoginPage/LoginPage";
 import HomePage from "./components/HomePage/HomePage";
 import AdminPage from "./components/AdminPage/AdminPage";
@@ -9,6 +9,25 @@ import type { LoginResponse, SessionUser } from "./api/auth";
 import { AccountError, fetchMe } from "./api/account";
 import { isLanguage, usePreferences } from "./preferences/PreferencesProvider";
 import { isThemePreference } from "./theme/theme";
+import { INVITE_KEY, savePendingInvite } from "./components/Friends/FriendInvite";
+
+/**
+ * 友達追加の URL（/friend/<コード>）。コードを置いてホームへ行き、ホームで「友達になりますか？」と聞く。
+ * ログインしていなければログイン画面を通るが、コードは sessionStorage に残る（新規登録しても同じ）
+ */
+function FriendInviteRoute() {
+  const { code = "" } = useParams();
+  if (/^[A-Za-z0-9_-]{22}$/.test(code)) savePendingInvite(code);
+  return <Navigate to="/" replace />;
+}
+
+const hasPendingInvite = () => {
+  try {
+    return !!sessionStorage.getItem(INVITE_KEY);
+  } catch {
+    return false;
+  }
+};
 
 /** 未ログインで保護ページを開いたとき、ログイン後に戻る先を state で渡す */
 type LoginState = { from?: string } | null;
@@ -69,7 +88,7 @@ export default function App() {
     // 同じタブで遷移。replace なので「戻る」でログイン画面には戻らない。
     // 戻り先がなければ、管理者は管理画面へ
     const from = (location.state as LoginState)?.from;
-    const fallback = res.user.role === "admin" ? "/admin" : "/";
+    const fallback = res.user.role === "admin" && !hasPendingInvite() ? "/admin" : "/";
     navigate(from ? safeReturnPath(from) : fallback, { replace: true });
   };
 
@@ -127,6 +146,7 @@ export default function App() {
           )
         }
       />
+      <Route path="/friend/:code" element={<FriendInviteRoute />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

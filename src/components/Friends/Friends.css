@@ -1,0 +1,404 @@
+/* 友達とチャット。パネルの枠・見出し・入力欄・吹き出しは AiChat.css の ai-chat を使う */
+
+.friends__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--c-danger);
+  border-radius: 9px;
+}
+
+.friends__tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.friends__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text-muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+
+.friends__tab[aria-selected="true"] {
+  color: var(--c-text);
+  font-weight: 600;
+  border-bottom-color: var(--c-primary);
+}
+
+.friends__count {
+  font-size: 11px;
+  padding: 1px 6px;
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+  border-radius: 8px;
+}
+
+.friends__count--alert {
+  color: #fff;
+  background: var(--c-danger);
+}
+
+.friends__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.friends__section-wrap {
+  padding: 4px 14px 16px;
+}
+
+.friends__h {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.friends__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.friends__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--c-text);
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--c-border);
+  cursor: pointer;
+}
+
+.friends__row:hover {
+  background: var(--c-surface-muted);
+}
+
+.friends__req {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.friends__avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border-radius: 50%;
+}
+
+.friends__avatar--small {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+
+.friends__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.friends__name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friends__user {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+.friends__who > .friends__user {
+  margin-left: 0;
+}
+
+.friends__last {
+  font-size: 12px;
+  color: var(--c-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friends__last--unread {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.friends__meta {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+.friends__actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.friends__empty {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.friends__none {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  list-style: none;
+}
+
+.friends__none--center {
+  margin: auto;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.friends__label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.friends__add-row,
+.friends__url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.friends__at {
+  color: var(--c-text-muted);
+}
+
+.friends__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.friends__url-input {
+  color: var(--c-text-muted);
+}
+
+.friends__note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text-muted);
+}
+
+.friends__msg {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.friends__msg--ok {
+  color: var(--c-text);
+}
+
+.friends__msg--error {
+  color: var(--c-danger);
+}
+
+.friends__msg--chat {
+  margin: 0;
+  padding: 4px 14px;
+}
+
+.friends__link-btn {
+  margin-top: 8px;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.friends__link-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.friends__confirm {
+  margin-top: 10px;
+  padding: 10px;
+  font-size: 12px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+}
+
+.friends__confirm p {
+  margin: 0 0 8px;
+}
+
+.friends__confirm--bar {
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+
+.widget__btn--danger {
+  color: #fff;
+  background: var(--c-danger);
+  border-color: var(--c-danger);
+}
+
+.widget__btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* チャット */
+
+.friends__chat-head {
+  gap: 8px;
+}
+
+.friends__messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  list-style: none;
+}
+
+.friends__older {
+  text-align: center;
+}
+
+.friends__turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.friends__turn--mine {
+  align-items: flex-end;
+}
+
+.friends__turn .ai-chat__msg {
+  max-width: 85%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.friends__time {
+  display: flex;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--c-text-muted);
+}
+
+.friends__read {
+  font-weight: 600;
+}
+
+/* 招待の確認 */
+
+.friends-invite {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.friends-invite__box {
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px;
+  text-align: center;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
+}
+
+.friends-invite__box .friends__avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+
+.friends-invite__box h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.friends-invite__box p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.friends-invite__box .friends__actions {
+  justify-content: center;
+}
