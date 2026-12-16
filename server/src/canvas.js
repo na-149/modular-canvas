@@ -20,14 +20,16 @@
  *   POST   /api/canvas/favorites     登録する { widget, state? }（同じウィジェットはもう一度登録しても 1 つのまま）
  *   DELETE /api/canvas/favorites/:id 登録を外す
  *
+ *   GET・DELETE /api/canvas/history  AI チャットで作ったウィジェットの履歴（history.js）
+ *
  * どれも「Authorization: Bearer <ログイン時のトークン>」が必要。自分のウィジェットにしか触れない。
  */
-import { createHash } from "node:crypto";
 import express from "express";
 import jwt from "jsonwebtoken";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { log } from "./logger.js";
-import { GROUP_KIND, MAX_GROUP_ITEMS, minWidgetSize, needsAdmin, normalizeClientWidget, normalizeWidgetState } from "./widgets.js";
+import { GROUP_KIND, MAX_GROUP_ITEMS, minWidgetSize, needsAdmin, normalizeClientWidget, normalizeWidgetState, widgetKey } from "./widgets.js";
+import { addHistoryRoutes } from "./history.js";
 import { userIsAdmin } from "./admin.js";
 
 /** サイト管理ウィジェットなら、今も管理者かを DB で確かめる（それ以外は確かめずに通す） */
@@ -47,21 +49,6 @@ const readSize = (v, min) => (v === null ? null : isNumber(v) ? Math.min(MAX_SIZ
 
 /** 1 人が登録できるお気に入りの数 */
 const MAX_FAVORITES = 100;
-
-/** キーの順番をそろえた JSON（同じウィジェットなら同じ文字列になる） */
-function stableJson(value) {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value)
-      .filter((k) => value[k] !== undefined)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-const widgetKey = (widget) => createHash("sha256").update(stableJson(widget)).digest("hex");
 
 const query = (sql, params) => pool.query({ sql, timeout: DB_TIMEOUT_MS }, params);
 
@@ -158,6 +145,8 @@ export function canvasRouter(jwtSecret) {
       res.status(401).json({ code: "login_required", message: "ログインし直してください" });
     }
   });
+
+  addHistoryRoutes(router);
 
   /* ---------- シート ---------- */
 

@@ -1,0 +1,148 @@
+/* 履歴の一覧（パネルの形は AiChat.css の .ai-chat、行の形はお気に入りに合わせる） */
+.history:focus {
+  outline: none;
+}
+
+.history__icon {
+  flex: none;
+  color: var(--c-brand);
+}
+
+.history__count {
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+  border-radius: 999px;
+}
+
+.history__clear {
+  height: 26px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.history__clear:hover {
+  color: var(--c-danger);
+  background: var(--c-danger-bg);
+}
+
+.history__clear:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+.history__search {
+  display: flex;
+  padding: 10px 12px 0;
+}
+
+.history__empty {
+  margin: auto 24px;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--c-text-muted);
+}
+
+.history__error {
+  margin: 8px 12px 0;
+  font-size: 12px;
+  color: var(--c-danger);
+}
+
+.history__list {
+  flex: 1;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 日ごとの見出し（スクロールしても上に残す） */
+.history__day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+  background: var(--c-surface);
+}
+
+.history__items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+}
+
+.history__info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history__time {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-muted);
+}
+
+/* 頼んだ文（長いものは 2 行まで） */
+.history__prompt {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.history__preview {
+  margin-top: 2px;
+}
+
+.history__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 見本を見る・閉じるは左に寄せる */
+.history__actions > :first-child {
+  margin-right: auto;
+}

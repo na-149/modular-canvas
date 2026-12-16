@@ -118,3 +118,22 @@ export const addFavorite = (token: string, widget: Widget, state: WidgetState) =
   call<{ favorite: FavoriteWidget }>(token, "POST", "/favorites", { widget, state: state ?? undefined }).then((r) => r.favorite);
 
 export const removeFavorite = (token: string, id: string) => call<void>(token, "DELETE", `/favorites/${id}`);
+
+/** AI チャットで作ったウィジェットの履歴（server/src/history.js） */
+export interface HistoryWidget {
+  id: string;
+  widget: Widget;
+  /** そのとき頼んだ文（先頭だけ） */
+  prompt: string;
+  /** 作った（最後に作り直した）時刻（ISO 8601） */
+  createdAt: string;
+}
+
+/** 履歴（新しい順） */
+export const listHistory = (token: string) => call<{ history: HistoryWidget[] }>(token, "GET", "/history").then((r) => r.history);
+
+/** 履歴から 1 件消す */
+export const removeHistory = (token: string, id: string) => call<void>(token, "DELETE", `/history/${id}`);
+
+/** 履歴をすべて消す */
+export const clearHistory = (token: string) => call<void>(token, "DELETE", "/history");

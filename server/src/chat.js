@@ -11,7 +11,7 @@
  * 始まる前の失敗は、ふつうの JSON エラー { code, message } で返す。
  *
  * API キーは .env の GEMINI_API_KEY（compose.yaml がバックエンドに渡す）。モデルは GEMINI_MODEL で変えられる。
- * 会話はサーバーには残さない（画面が毎回それまでの会話を送る）。
+ * 会話はサーバーには残さない（画面が毎回それまでの会話を送る）。AI が作ったウィジェットだけは履歴に残す（history.js）。
  * 利用者のキャンバス（開いているシート。body の sheetId）にあるウィジェットとその中身は、毎回 DB から読んで AI に渡す
  * （「この記録をグラフにして」に答えるため。AI のウィジェットが読めるのは同じシートのウィジェットだけなので、そのシートに限る）。
  */
@@ -30,6 +30,7 @@ import {
 } from "./widgets.js";
 import { DB_TIMEOUT_MS, pool } from "./db.js";
 import { userIsAdmin } from "./admin.js";
+import { recordWidgetHistory } from "./history.js";
 
 /**
  * 使うモデル。速さを測った結果（2026-12）、新しい gemini-3.8-flash・3.7-flash は混み合っていて
@@ -353,6 +354,7 @@ export function chatRouter(jwtSecret) {
             firstOutputMs ??= Date.now() - startedAt;
             start();
             send({ type: "widget", widget });
+            void recordWidgetHistory(req.userId, widget, req.body.messages.at(-1).content); // 上部バーの「履歴」に残す（待たない）
             widgets.push(widget.sources ? `${widget.kind}（キャンバスの ${widget.sources.join("・")} 番を読む）` : widget.kind);
             produced = true;
           }

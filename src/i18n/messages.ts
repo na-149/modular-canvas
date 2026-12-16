@@ -206,6 +206,23 @@ const ja = {
   "favorites.errorTooMany": "お気に入りに登録できるのは 100 個までです。いらないものを外してください。",
   "favorites.errorFailed": "お気に入りを保存できませんでした。時間をおいて再度お試しください。",
 
+  // 履歴（AI チャットで作ったウィジェット）
+  "history.label": "履歴",
+  "history.empty": "AI チャットで作ったウィジェットが、ここに新しい順に残ります。残したものは何度でもキャンバスに置けます。",
+  "history.loading": "読み込んでいます…",
+  "history.noMatch": "当てはまるウィジェットはありません。",
+  "history.search": "名前・種類・頼んだ文で絞り込む",
+  "history.today": "今日",
+  "history.yesterday": "昨日",
+  "history.prompt": "「{prompt}」と頼んだとき",
+  "history.showPreview": "見本を見る",
+  "history.hidePreview": "見本を閉じる",
+  "history.remove": "履歴から消す",
+  "history.removeLabel": "「{title}」を履歴から消す",
+  "history.clear": "すべて消す",
+  "history.confirmClear": "履歴の {count} 件をすべて消しますか？（キャンバスに置いたウィジェットとお気に入りは消えません）",
+  "history.errorFailed": "履歴を読み込めませんでした。時間をおいて再度お試しください。",
+
   // キャンバス
   "canvas.moveHint": "ドラッグで動かせます。ほかのウィジェットに重ねて離すと 1 枚にまとまり、上のゴミ箱まで動かして離すと削除します。Alt + 矢印キーで大きさを変えられます",
   "canvas.resizeHint": "ドラッグで大きさを変えられます（ダブルクリックで元の大きさに戻します）",
@@ -564,6 +581,23 @@ const en: Record<MessageKey, string> = {
   "favorites.placeLabel": "Place \"{title}\" on the canvas",
   "favorites.errorTooMany": "You can have up to 100 favorites. Remove some you no longer need.",
   "favorites.errorFailed": "Couldn't save your favorites. Please try again later.",
+
+  // History (widgets made in AI Chat)
+  "history.label": "History",
+  "history.empty": "Widgets you make in AI Chat are kept here, newest first. You can place them on the canvas as many times as you like.",
+  "history.loading": "Loading…",
+  "history.noMatch": "No widgets match.",
+  "history.search": "Filter by name, type or request",
+  "history.today": "Today",
+  "history.yesterday": "Yesterday",
+  "history.prompt": "Requested: \"{prompt}\"",
+  "history.showPreview": "Show preview",
+  "history.hidePreview": "Hide preview",
+  "history.remove": "Remove from history",
+  "history.removeLabel": "Remove \"{title}\" from history",
+  "history.clear": "Clear all",
+  "history.confirmClear": "Remove all {count} items from history? (Widgets on the canvas and favorites are kept.)",
+  "history.errorFailed": "Could not load history. Please try again later.",
 
   "canvas.moveHint": "Drag to move. Drop it on another widget to combine them, or on the trash at the top to delete it. Alt + arrow keys change its size",
   "canvas.resizeHint": "Drag to resize (double-click to restore the original size)",
