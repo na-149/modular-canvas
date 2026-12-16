@@ -11,6 +11,7 @@ import Trash from "../Canvas/Trash";
 import SheetBar from "../Canvas/SheetBar";
 import { useSheets } from "../Canvas/useSheets";
 import FavoritesMenu from "../Favorites/FavoritesMenu";
+import HistoryMenu from "../History/HistoryMenu";
 import { FavoritesProvider, useFavoritesState } from "../Favorites/favorites";
 import AdminWidgetsMenu from "../AdminWidgets/AdminWidgetsMenu";
 import FriendsMenu from "../Friends/FriendsMenu";
@@ -29,12 +30,12 @@ interface HomePageProps {
 
 /**
  * ログイン後の画面。文字は上部のバーにだけ出し、下のキャンバス（パレット）は空けておく。
- * バーの右側に AI チャットとお気に入りを開くボタン、右端に設定の歯車マークを置く。
+ * バーの右側に AI チャット・履歴（AI で作ったウィジェット）・友達・お気に入りを開くボタン、右端に設定の歯車マークを置く。
  * 管理者には「管理ウィジェット」ボタンも出す。
- * AI チャット・お気に入り・管理ウィジェットのパネルは同じ場所に開くので、どれか 1 つだけを開く。
+ * AI チャット・履歴・友達・お気に入り・管理ウィジェットのパネルは同じ場所に開くので、どれか 1 つだけを開く。
  * バーの真ん中にはゴミ箱を置く。キャンバスのウィジェットをドラッグしているあいだは強調して、ここに捨てられることを知らせる。
  */
-type Panel = "chat" | "favorites" | "admin" | "friends";
+type Panel = "chat" | "history" | "favorites" | "admin" | "friends";
 
 export default function HomePage({ token, user, onUserUpdated, onLogout }: HomePageProps) {
   const { t } = usePreferences();
@@ -81,6 +82,14 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                   open={panel === "chat"}
                   onOpenChange={panelSetter("chat")}
                   sheetId={sheets.activeId}
+                />
+                <HistoryMenu
+                  token={token}
+                  open={panel === "history"}
+                  onOpenChange={panelSetter("history")}
+                  onLoginRequired={onLogout}
+                  onPlaceWidget={canvas.place}
+                  canvasDrop={canvasDrop}
                 />
                 <FriendsMenu token={token} myId={user.id} friends={friends} open={panel === "friends"} onOpenChange={panelSetter("friends")} />
                 <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
