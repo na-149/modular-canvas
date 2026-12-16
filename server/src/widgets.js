@@ -403,20 +403,22 @@ export function minWidgetSize(widget) {
   return withShape(widget, minBoxSize(widget));
 }
 
-/** 丸・楕円の中身を入れる内側の四角の、外側に対する割合（画面の minSize.ts の ROUND_INNER と同じ） */
-const ROUND_INNER = 1 - 2 * 0.146;
+/** 丸・楕円の中身を置く内側の四角の割合と、ふちの名前とボタンが入る高さ（画面の minSize.ts と同じ） */
+const ROUND_BODY_W = 0.8;
+const ROUND_BODY_H = 0.58;
+const ROUND_MIN_H = 190;
 const MAX_WIDGET_SIZE = 2000; // canvas.js の MAX_SIZE と同じ
 
-/** 丸・楕円は、内側の四角に四角のときの限界が入る大きさにする（画面の minSize.ts の withShape と同じ） */
+/** 丸・楕円は見出しの高さがいらず、中身が内側の四角に入る大きさにする（画面の minSize.ts の withShape と同じ） */
 function withShape(widget, box) {
-  if (widget?.shape === "circle") {
-    const side = Math.min(MAX_WIDGET_SIZE, Math.ceil(Math.max(box.w, box.h) / ROUND_INNER));
+  if (widget?.shape !== "circle" && widget?.shape !== "ellipse") return box;
+  const w = Math.ceil(box.w / ROUND_BODY_W);
+  const h = Math.max(ROUND_MIN_H, Math.ceil((box.h - SIZE_HEAD_H) / ROUND_BODY_H));
+  if (widget.shape === "circle") {
+    const side = Math.min(MAX_WIDGET_SIZE, Math.max(w, h));
     return { w: side, h: side };
   }
-  if (widget?.shape === "ellipse") {
-    return { w: Math.min(MAX_WIDGET_SIZE, Math.ceil(box.w / ROUND_INNER)), h: Math.min(MAX_WIDGET_SIZE, Math.ceil(box.h / ROUND_INNER)) };
-  }
-  return box;
+  return { w: Math.min(MAX_WIDGET_SIZE, w), h: Math.min(MAX_WIDGET_SIZE, h) };
 }
 
 /** 四角のときの限界 */

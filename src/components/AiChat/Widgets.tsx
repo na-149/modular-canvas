@@ -21,8 +21,8 @@ import { useCanvasSources } from "../Canvas/canvasSources";
  *
  * group（まとめたウィジェット）は、中のウィジェットを上から順に並べる。中身も設定も 1 つずつ別に持つ。
  *
- * widget.shape で形を変える（AiChat.css の widget--shape-*）。丸と楕円は、見出しと中身を
- * 内側の四角（widget__shape-inner）に入れて、ふちで切れないようにする（⚙ で設定しているあいだは四角で出す）。
+ * widget.shape で形を変える（AiChat.css の widget--shape-*）。丸と楕円（widget--round）は、名前を上のふち、
+ * ⚙・☆・× など（widget__tools）を下のふちに置き、中身を円の中の横長の四角に置く（⚙ で設定しているあいだは四角で出す）。
  */
 interface WidgetCardProps {
   widget: Widget;
@@ -46,26 +46,31 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
   // 丸・楕円は中が狭いので、設定しているあいだだけ四角で出す
   const shape = editing && isRoundShape(widget.shape) ? "rect" : (widget.shape ?? "rect");
   const round = isRoundShape(shape);
-  const content = (
-    <>
+  return (
+    <section
+      className={`widget widget--shape-${shape}${round ? " widget--round" : ""}${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={widget.title}
+    >
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
-        {onWidgetChange && (
-          <button
-            type="button"
-            className={`widget__icon-btn${editing ? " widget__icon-btn--active" : ""}`}
-            onClick={() => setEditing((v) => !v)}
-            aria-expanded={editing}
-            aria-controls={settingsId}
-            aria-label={t("widget.settingsLabel", { title: widget.title })}
-            title={t("widget.settings")}
-          >
-            <GearIcon />
-          </button>
-        )}
-        <FavoriteButton widget={widget} state={state} />
-        {actions}
+        <span className="widget__tools">
+          {onWidgetChange && (
+            <button
+              type="button"
+              className={`widget__icon-btn${editing ? " widget__icon-btn--active" : ""}`}
+              onClick={() => setEditing((v) => !v)}
+              aria-expanded={editing}
+              aria-controls={settingsId}
+              aria-label={t("widget.settingsLabel", { title: widget.title })}
+              title={t("widget.settings")}
+            >
+              <GearIcon />
+            </button>
+          )}
+          <FavoriteButton widget={widget} state={state} />
+          {actions}
+        </span>
       </header>
       <div className="widget__body">
         {editing && onWidgetChange ? (
@@ -87,19 +92,11 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
           <WidgetBody widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />
         )}
       </div>
-    </>
-  );
-  return (
-    <section
-      className={`widget widget--shape-${shape}${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`}
-      aria-label={widget.title}
-    >
-      {round ? <div className="widget__shape-inner">{content}</div> : content}
     </section>
   );
 }
 
-/** 丸・楕円（中身を内側の四角に入れる形） */
+/** 丸・楕円（名前と道具をふちに置き、中身を内側の四角に入れる形） */
 export const isRoundShape = (shape: WidgetShape | undefined) => shape === "circle" || shape === "ellipse";
 
 function GearIcon() {

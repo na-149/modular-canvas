@@ -292,12 +292,21 @@ function PlacedWidgetView({
   const base = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
   const view = circle ? { ...base, h: null } : base;
   // 前に保存した大きさが限界より小さくても（中身が増えたときなど）、限界までは広げて出す。
-  // 丸・楕円は既定の幅（CSS の 300px など）だと中身が入らないので、幅を決めていなくても限界の幅にする
+  // 丸・楕円は既定の幅（CSS の 300px など）だと中身が入らないので、幅を決めていなくても限界の幅にする。
+  // 楕円は高さを決めていなければ横 3：縦 2 にし、中身が入らないときは限界の高さまで伸ばす
+  const shownW = view.w === null ? (isRoundShape(placed.widget.shape) ? min.w : null) : Math.max(view.w, min.w);
   const shown: ResizeView = {
     ...view,
-    w: view.w === null ? (isRoundShape(placed.widget.shape) ? min.w : null) : Math.max(view.w, min.w),
-    h: view.h === null ? null : Math.max(view.h, min.h),
+    w: shownW,
+    h:
+      view.h !== null
+        ? Math.max(view.h, min.h)
+        : placed.widget.shape === "ellipse" && shownW !== null
+          ? Math.min(MAX_SIZE, Math.max(Math.round((shownW * 2) / 3), min.h))
+          : null,
   };
+  // 高さを決めていない楕円は、ふちのドラッグ中も横 3：縦 2 のままにする（つまみには高さを決めていないと伝える）
+  const handlesView = placed.widget.shape === "ellipse" && view.h === null ? { ...shown, h: null } : shown;
   const fitHeight = placed.h !== null && placed.widget.kind === "custom";
   const itemContext = useMemo(() => ({ fitHeight, onCustomHeight: setCustomHeight }), [fitHeight]);
 
@@ -442,8 +451,8 @@ function PlacedWidgetView({
         left: dragView.left,
         top: dragView.top,
         transformOrigin: `${dragView.grabX}px ${dragView.grabY}px`,
-        width: placed.w ?? undefined,
-        height: circle ? undefined : (placed.h ?? undefined),
+        width: shown.w ?? undefined,
+        height: shown.h ?? undefined,
         transform: disposing ? `translate(${disposing.dx}px, ${disposing.dy}px) scale(0.05) rotate(-12deg)` : undefined,
       }
     : { left: shown.x - pan.x, top: shown.y - pan.y, width: shown.w ?? undefined, height: shown.h ?? undefined, zIndex: placed.z };
@@ -476,7 +485,7 @@ function PlacedWidgetView({
       {!floating && !disposing && (
         <ResizeHandles
           itemRef={itemRef}
-          view={shown}
+          view={handlesView}
           minW={min.w}
           minH={min.h}
           onPreview={setResizeView}
