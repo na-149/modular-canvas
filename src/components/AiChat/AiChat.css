@@ -1152,3 +1152,44 @@
 .widget-settings__shape-icon--ellipse {
   border-radius: 50%;
 }
+
+/* ===== ウィジェットの右クリックのメニュー（WidgetMenu.tsx） ===== */
+.widget-menu {
+  position: fixed;
+  z-index: 1100; /* ドラッグ中のウィジェット（1000）より上 */
+  display: grid;
+  min-width: 180px;
+  max-width: 260px;
+  padding: 4px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.widget-menu__item {
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.widget-menu__item:hover,
+.widget-menu__item:focus-visible {
+  background: var(--c-brand-soft);
+  outline: none;
+}
+
+.widget-menu__item--danger {
+  color: var(--c-danger);
+}
+
+.widget-menu__item--danger:hover,
+.widget-menu__item--danger:focus-visible {
+  background: var(--c-danger-bg);
+}
