@@ -878,11 +878,91 @@
 }
 
 /* ===== ウィジェットの形（⚙ の「形」。Widgets.tsx の widget--shape-*） =====
-   形だけを変えると中のボタンや入力欄が浮くので、それぞれの形に合わせて角や置き場所も変える */
+   どの形でも同じ配置にする：名前は上の真ん中（下に線）、⚙・☆・× などは下の真ん中の丸いバー、中身はそのあいだ。
+   見出し（widget__head）はカード全体に重ね（キャンバスでのドラッグとキーボードの選択はそのまま使う）、
+   押せるのは名前と下のバーだけにして、中身の操作のじゃまをしない。
+   四角い形の、名前とバーのための上下の余白は src/components/Canvas/minSize.ts の TITLE_AREA / TOOLS_AREA と合わせる */
+.widget {
+  position: relative;
+}
 
-/* 見出しの ⚙・☆・× など。四角い形では、見出しにそのまま並べる */
+.widget > .widget__head {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.widget > .widget__head > .widget__title {
+  position: absolute;
+  top: 12px;
+  left: 16%;
+  right: 16%;
+  padding-bottom: 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  border-bottom: 1px solid var(--c-border);
+  pointer-events: auto;
+}
+
+/* 丸い形に入りきらないので、どの形でも種類の名前は出さない */
+.widget > .widget__head > .widget__kind {
+  display: none;
+}
+
 .widget__tools {
-  display: contents;
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.widget__tools .widget__icon-btn {
+  margin-right: 0;
+  border-radius: 999px;
+}
+
+/* 四角い形（四角・角丸・角なし）の中身は、名前（上 44px）とバー（下 52px）のあいだに置く */
+.widget:not(.widget--round) > .widget__body {
+  padding: 44px 12px 52px;
+}
+
+.widget:not(.widget--round) > .widget__body:has(> .widget-custom) {
+  padding: 44px 0 52px;
+}
+
+/* カウンターは、どの形でも − 値 ＋ を 1 段目、リセットを 2 段目の真ん中に置く */
+.widget .widget-counter {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.widget .widget-counter::after {
+  content: "";
+  order: 1;
+  flex-basis: 100%;
+}
+
+.widget .widget-counter > .widget__btn:last-child {
+  order: 2;
+}
+
+/* 時計・タイマー・カウンターなどは横も真ん中に置く */
+.widget:not(.widget--round) > .widget__body > :is(.widget-clock, .widget-timer) {
+  text-align: center;
 }
 
 /* 角丸：ボタン・入力欄も丸くし、余白を広げて角に寄りすぎないようにする */
@@ -890,13 +970,8 @@
   border-radius: 28px;
 }
 
-.widget--shape-rounded > .widget__head {
-  padding-inline: 18px;
-}
-
 .widget--shape-rounded > .widget__body {
   padding-inline: 18px;
-  padding-bottom: 18px;
 }
 
 .widget--shape-rounded :is(.widget__btn, .widget__input),
@@ -919,12 +994,12 @@
   border-radius: 0;
 }
 
-.widget--shape-sharp :is(.widget__btn, .widget__input, .widget-memo, .widget__kind, .widget__icon-btn, .widget-todo__remove) {
+.widget--shape-sharp :is(.widget__btn, .widget__input, .widget-memo, .widget__kind, .widget__tools, .widget__icon-btn, .widget-todo__remove) {
   border-radius: 0;
 }
 
 /* ----- 丸・楕円（widget--round） -----
-   名前は上のふちの真ん中、⚙・☆・× は下のふちの丸いバーに置く。
+   配置は四角い形と同じ。名前とバーを丸いふちに当たらない所（上から 20%・81%）に置き、
    中身は、円（楕円）に角まで収まる横長の四角（上下 21%・左右 10% 内側。幅 80%・高さ 58%）に置く。
    この割合は src/components/Canvas/minSize.ts の ROUND_BODY_W / ROUND_BODY_H と合わせる */
 .widget--round {
@@ -941,55 +1016,16 @@
   aspect-ratio: 3 / 2;
 }
 
-/* 見出しはカード全体に重ねる（キャンバスでのドラッグとキーボードの選択はそのまま使う）。
-   押せるのは名前と下のバーだけにして、中身の操作のじゃまをしない */
-.widget--round > .widget__head {
-  position: absolute;
-  inset: 0;
-  display: block;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
 .widget--round > .widget__head > .widget__title {
-  position: absolute;
+  top: auto;
   bottom: 80%;
   left: 24%;
   right: 24%;
-  padding-bottom: 5px;
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: center;
-  border-bottom: 1px solid var(--c-border);
-  pointer-events: auto;
-}
-
-/* 狭いので種類の名前は出さない */
-.widget--round > .widget__head > .widget__kind {
-  display: none;
 }
 
 .widget--round .widget__tools {
-  position: absolute;
   top: 81%;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 6px;
-  background: var(--c-surface-muted);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  pointer-events: auto;
-}
-
-.widget--round .widget__tools .widget__icon-btn {
-  margin-right: 0;
-  border-radius: 999px;
+  bottom: auto;
 }
 
 .widget--round > .widget__body {
@@ -1024,22 +1060,6 @@
 
 .widget--round .widget-timer__done {
   margin-bottom: 6px;
-}
-
-/* カウンター：− 値 ＋ を 1 段目、リセットを 2 段目の真ん中に置く（横幅の狭い上下のふちに寄らないように） */
-.widget--round .widget-counter {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.widget--round .widget-counter::after {
-  content: "";
-  order: 1;
-  flex-basis: 100%;
-}
-
-.widget--round .widget-counter > .widget__btn:last-child {
-  order: 2;
 }
 
 .widget--round > .widget__body > .widget-counter .widget-counter__value {

@@ -22,7 +22,7 @@ export const CUSTOM_MIN_ZOOM = 0.85;
 const PART_MIN: Record<PartWidget["kind"], { w: number; body: number }> = {
   clock: { w: BASE_W, body: 69 },
   timer: { w: BASE_W, body: 129 },
-  counter: { w: 260, body: 69 },
+  counter: { w: 260, body: 107 }, // リセットは 2 段目（30px + 間 8px）
   memo: { w: BASE_W, body: 89 },
   todo: { w: BASE_W, body: 159 },
   custom: { w: 310, body: 100 }, // 310px で中身がおよそ 85%（CUSTOM_MIN_ZOOM）
@@ -39,6 +39,15 @@ export function minWidgetSize(widget: Widget, customHeight?: number | null): { w
   return withShape(widget, minBoxSize(widget, customHeight));
 }
 
+/**
+ * 四角い形は、名前を上の真ん中、⚙・☆・× のバーを下の真ん中に置き、中身をそのあいだに置く
+ * （AiChat.css の .widget:not(.widget--round) > .widget__body の上下の余白と合わせる）。
+ * 上の HEAD_H と PART_MIN の中身の高さ（上下の余白 12px ずつを含む。AI が作ったもの 1 つだけは余白 0）は、見出しを上に並べていたころに測った値なので、その差を足す
+ */
+const TITLE_AREA = 44;
+const TOOLS_AREA = 52;
+const BODY_PAD_Y = 12 * 2;
+
 /** 丸・楕円の中身を置く内側の四角の、外側に対する幅と高さの割合（AiChat.css の .widget--round > .widget__body の inset 21% 10% と合わせる） */
 const ROUND_BODY_W = 0.8;
 const ROUND_BODY_H = 0.58;
@@ -46,11 +55,14 @@ const ROUND_BODY_H = 0.58;
 const ROUND_MIN_H = 190;
 
 /**
- * 丸・楕円は、名前とボタンをふちに置くので見出しの高さはいらない。中身が内側の四角に入る大きさにする。
- * 丸は高さが幅と同じなので、幅と高さの大きいほうに合わせる。server/src/widgets.js の withShape と同じ計算
+ * 形に合わせた大きさにする。server/src/widgets.js の withShape と同じ計算。
+ * 四角い形は、名前とバーの分の余白を足す。丸・楕円は、中身が内側の四角に入る大きさにする（丸は幅と高さの大きいほうに合わせる）
  */
 function withShape(widget: Widget, box: { w: number; h: number }): { w: number; h: number } {
-  if (widget.shape !== "circle" && widget.shape !== "ellipse") return box;
+  if (widget.shape !== "circle" && widget.shape !== "ellipse") {
+    const pad = widget.kind === "custom" ? 0 : BODY_PAD_Y;
+    return { w: box.w, h: Math.min(MAX_SIZE, box.h - (HEAD_H - 2) - pad + TITLE_AREA + TOOLS_AREA) };
+  }
   const w = Math.ceil(box.w / ROUND_BODY_W);
   const h = Math.max(ROUND_MIN_H, Math.ceil((box.h - HEAD_H) / ROUND_BODY_H));
   if (widget.shape === "circle") {
