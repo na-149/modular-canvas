@@ -3,10 +3,10 @@ import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import WidgetCard, { widgetSize } from "../AiChat/Widgets";
+import WidgetCard, { isRoundShape, widgetSize } from "../AiChat/Widgets";
 import { isOverTrash } from "./Trash";
 import { CanvasItemContext } from "./canvasItem";
-import ResizeHandles, { ResizeView } from "./ResizeHandles";
+import ResizeHandles, { Edge, ResizeView } from "./ResizeHandles";
 import { MAX_SIZE, minWidgetSize } from "./minSize";
 import type { CanvasView } from "./useCanvas";
 import "./Canvas.css";
@@ -43,6 +43,9 @@ interface CanvasProps {
   /** AI チャットのウィジェットをドラッグしているとき（null: していない / false: キャンバスの外 / true: キャンバスの上） */
   dropHover: boolean | null;
 }
+
+/** 丸のつまみ（高さは幅で決まるので左右だけ） */
+const CIRCLE_EDGES: Edge[] = ["e", "w"];
 
 /** 1 枚にまとめられる数（server/src/widgets.js の MAX_GROUP_ITEMS と合わせる） */
 const MAX_GROUP_ITEMS = 6;
@@ -284,11 +287,15 @@ function PlacedWidgetView({
   /** AI が作ったもの 1 つだけのとき、その中身の等倍の高さ（小さくできる限界に使う） */
   const [customHeight, setCustomHeight] = useState<number | null>(null);
   const min = minWidgetSize(placed.widget, placed.widget.kind === "custom" ? customHeight : null);
-  const view = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
-  // 前に保存した大きさが限界より小さくても（中身が増えたときなど）、限界までは広げて出す
+  // 丸は高さを幅に合わせる（保存した高さは使わない）
+  const circle = placed.widget.shape === "circle";
+  const base = resizeView ?? { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
+  const view = circle ? { ...base, h: null } : base;
+  // 前に保存した大きさが限界より小さくても（中身が増えたときなど）、限界までは広げて出す。
+  // 丸・楕円は既定の幅（CSS の 300px など）だと中身が入らないので、幅を決めていなくても限界の幅にする
   const shown: ResizeView = {
     ...view,
-    w: view.w === null ? null : Math.max(view.w, min.w),
+    w: view.w === null ? (isRoundShape(placed.widget.shape) ? min.w : null) : Math.max(view.w, min.w),
     h: view.h === null ? null : Math.max(view.h, min.h),
   };
   const fitHeight = placed.h !== null && placed.widget.kind === "custom";
@@ -411,6 +418,7 @@ function PlacedWidgetView({
       if (!el) return;
       e.preventDefault();
       const [dw, dh] = delta[e.key];
+      if (circle && dh) return; // 丸の高さは幅で決まる
       const clampSize = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, v));
       onResize(placed.id, dw ? { w: clampSize(el.offsetWidth + dw, min.w) } : { h: clampSize(el.offsetHeight + dh, min.h) });
       return;
@@ -435,7 +443,7 @@ function PlacedWidgetView({
         top: dragView.top,
         transformOrigin: `${dragView.grabX}px ${dragView.grabY}px`,
         width: placed.w ?? undefined,
-        height: placed.h ?? undefined,
+        height: circle ? undefined : (placed.h ?? undefined),
         transform: disposing ? `translate(${disposing.dx}px, ${disposing.dy}px) scale(0.05) rotate(-12deg)` : undefined,
       }
     : { left: shown.x - pan.x, top: shown.y - pan.y, width: shown.w ?? undefined, height: shown.h ?? undefined, zIndex: placed.z };
@@ -466,7 +474,15 @@ function PlacedWidgetView({
         </p>
       )}
       {!floating && !disposing && (
-        <ResizeHandles itemRef={itemRef} view={shown} minW={min.w} minH={min.h} onPreview={setResizeView} onCommit={(change) => onResize(placed.id, change)} />
+        <ResizeHandles
+          itemRef={itemRef}
+          view={shown}
+          minW={min.w}
+          minH={min.h}
+          onPreview={setResizeView}
+          onCommit={(change) => onResize(placed.id, change)}
+          edges={circle ? CIRCLE_EDGES : undefined}
+        />
       )}
       <CanvasItemContext.Provider value={itemContext}>
       <WidgetCard

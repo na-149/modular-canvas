@@ -33,6 +33,8 @@ export const ADMIN_KINDS = ["admin_logs", "admin_logins", "admin_users"];
 export const WIDGET_KINDS = [...USER_KINDS, ...ADMIN_KINDS];
 const LOG_LEVELS = ["info", "warn", "error"];
 const FONT_SIZES = ["small", "medium", "large"];
+/** ウィジェットの形（画面の src/components/AiChat/Widgets.tsx の WIDGET_SHAPES と同じ）。rect は今までの角の少し丸い四角 */
+export const WIDGET_SHAPES = ["rect", "rounded", "sharp", "circle", "ellipse"];
 
 const MAX_TITLE = 40;
 const MAX_MEMO = 2000;
@@ -90,6 +92,11 @@ export function widgetTool({ admin = false } = {}) {
             step: { type: "number", description: "counter: amount added or removed per click (default 1)." },
             min: { type: "number", description: "counter: lowest allowed value. Omit for no limit." },
             max: { type: "number", description: "counter: highest allowed value. Omit for no limit." },
+            shape: {
+              type: "string",
+              enum: WIDGET_SHAPES,
+              description: "Outline of the widget: rect (default), rounded, sharp (square corners), circle or ellipse. Only set it when the user asks for a shape.",
+            },
             ...(admin
               ? {
                   minLevel: {
@@ -201,7 +208,14 @@ const optionalBoolean = (v) => (typeof v === "boolean" ? v : undefined);
  * AI が渡してきた値（または画面のウィジェットの設定で変えた値）を確かめて、画面に送る形にする。使えなければ null。
  * 設定画面で足した項目（showSeconds など）は省略できる。省略したときの既定値は画面側（Widgets.tsx）が決める。
  */
-export function normalizeWidget(args, { admin = false, canvasIds } = {}) {
+export function normalizeWidget(args, options = {}) {
+  const widget = normalizeWidgetBody(args, options);
+  // 形（どの種類でも選べる）。既定の rect は入れない
+  if (widget && WIDGET_SHAPES.includes(args.shape) && args.shape !== "rect") widget.shape = args.shape;
+  return widget;
+}
+
+function normalizeWidgetBody(args, { admin = false, canvasIds } = {}) {
   const kind = args?.kind;
   if (!WIDGET_KINDS.includes(kind)) return null;
   if (ADMIN_KINDS.includes(kind) && !admin) return null; // 管理ウィジェットは管理者だけ
@@ -305,9 +319,12 @@ function normalizeGroup(widget, options) {
     if (item?.kind === GROUP_KIND) return null;
     const normalized = normalizeClientWidget(item, options);
     if (!normalized) return null;
+    delete normalized.shape; // 形はまとめたもの全体にだけ付ける
     items.push(normalized);
   }
-  return { kind: GROUP_KIND, title: clip(widget.title, MAX_TITLE) || GROUP_KIND, items };
+  const group = { kind: GROUP_KIND, title: clip(widget.title, MAX_TITLE) || GROUP_KIND, items };
+  if (WIDGET_SHAPES.includes(widget.shape) && widget.shape !== "rect") group.shape = widget.shape;
+  return group;
 }
 
 /** 省略した項目（undefined）を取り除く。保存する JSON と、お気に入りの同じ／違うの判定をそろえるため */
@@ -383,6 +400,27 @@ const FALLBACK_MIN_SIZE = { w: 240, body: 69 };
 const partMin = (kind) => PART_MIN_SIZE[kind] ?? FALLBACK_MIN_SIZE;
 
 export function minWidgetSize(widget) {
+  return withShape(widget, minBoxSize(widget));
+}
+
+/** 丸・楕円の中身を入れる内側の四角の、外側に対する割合（画面の minSize.ts の ROUND_INNER と同じ） */
+const ROUND_INNER = 1 - 2 * 0.146;
+const MAX_WIDGET_SIZE = 2000; // canvas.js の MAX_SIZE と同じ
+
+/** 丸・楕円は、内側の四角に四角のときの限界が入る大きさにする（画面の minSize.ts の withShape と同じ） */
+function withShape(widget, box) {
+  if (widget?.shape === "circle") {
+    const side = Math.min(MAX_WIDGET_SIZE, Math.ceil(Math.max(box.w, box.h) / ROUND_INNER));
+    return { w: side, h: side };
+  }
+  if (widget?.shape === "ellipse") {
+    return { w: Math.min(MAX_WIDGET_SIZE, Math.ceil(box.w / ROUND_INNER)), h: Math.min(MAX_WIDGET_SIZE, Math.ceil(box.h / ROUND_INNER)) };
+  }
+  return box;
+}
+
+/** 四角のときの限界 */
+function minBoxSize(widget) {
   if (widget?.kind === GROUP_KIND) {
     const items = Array.isArray(widget.items) ? widget.items : [];
     return {

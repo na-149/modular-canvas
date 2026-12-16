@@ -1,5 +1,5 @@
 import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { GroupWidget as GroupWidgetData, PartState, PartWidget, TodoEntry, Widget, WidgetState } from "../../api/chat";
+import type { GroupWidget as GroupWidgetData, PartState, PartWidget, TodoEntry, Widget, WidgetShape, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { FavoriteButton } from "../Favorites/favorites";
@@ -20,6 +20,9 @@ import { useCanvasSources } from "../Canvas/canvasSources";
  * 変えた設定は onWidgetChange で呼び出し側に渡す（キャンバスではサーバーに保存する）。
  *
  * group（まとめたウィジェット）は、中のウィジェットを上から順に並べる。中身も設定も 1 つずつ別に持つ。
+ *
+ * widget.shape で形を変える（AiChat.css の widget--shape-*）。丸と楕円は、見出しと中身を
+ * 内側の四角（widget__shape-inner）に入れて、ふちで切れないようにする（⚙ で設定しているあいだは四角で出す）。
  */
 interface WidgetCardProps {
   widget: Widget;
@@ -40,8 +43,11 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
   const { t } = usePreferences();
   const [editing, setEditing] = useState(false);
   const settingsId = useId();
-  return (
-    <section className={`widget${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`} aria-label={widget.title}>
+  // 丸・楕円は中が狭いので、設定しているあいだだけ四角で出す
+  const shape = editing && isRoundShape(widget.shape) ? "rect" : (widget.shape ?? "rect");
+  const round = isRoundShape(shape);
+  const content = (
+    <>
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
         <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
@@ -81,9 +87,20 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
           <WidgetBody widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />
         )}
       </div>
+    </>
+  );
+  return (
+    <section
+      className={`widget widget--shape-${shape}${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={widget.title}
+    >
+      {round ? <div className="widget__shape-inner">{content}</div> : content}
     </section>
   );
 }
+
+/** 丸・楕円（中身を内側の四角に入れる形） */
+export const isRoundShape = (shape: WidgetShape | undefined) => shape === "circle" || shape === "ellipse";
 
 function GearIcon() {
   return (

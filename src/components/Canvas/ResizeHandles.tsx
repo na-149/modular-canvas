@@ -11,7 +11,7 @@ export interface ResizeView {
   h: number | null;
 }
 
-type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+export type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
 interface ResizeHandlesProps {
@@ -24,6 +24,8 @@ interface ResizeHandlesProps {
   onPreview: (view: ResizeView | null) => void;
   /** 離したとき。変わった分だけを渡す */
   onCommit: (change: Partial<ResizeView>) => void;
+  /** 出すつまみ（省略すると全部）。丸のように高さが幅で決まるものは左右だけにする */
+  edges?: Edge[];
 }
 
 const clamp = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, Math.round(v)));
@@ -35,7 +37,7 @@ const clamp = (v: number, min: number) => Math.min(MAX_SIZE, Math.max(min, Math.
  * 上下を変えなければ高さは中身に合わせたまま、左右を変えなければ幅は既定のまま。
  * ふちをダブルクリックすると既定の大きさに戻す。
  */
-export default function ResizeHandles({ itemRef, view, minW, minH, onPreview, onCommit }: ResizeHandlesProps) {
+export default function ResizeHandles({ itemRef, view, minW, minH, onPreview, onCommit, edges = EDGES }: ResizeHandlesProps) {
   const { t } = usePreferences();
   const drag = useRef<{ edge: Edge; pointerX: number; pointerY: number; origin: ResizeView; start: ResizeView & { w: number; h: number }; last: ResizeView } | null>(null);
 
@@ -91,7 +93,7 @@ export default function ResizeHandles({ itemRef, view, minW, minH, onPreview, on
 
   return (
     <>
-      {EDGES.map((edge) => (
+      {edges.map((edge) => (
         <div
           key={edge}
           className={`canvas__resize canvas__resize--${edge}`}

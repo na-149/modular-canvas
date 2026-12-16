@@ -35,7 +35,13 @@ export interface GroupWidget {
   items: PartWidget[];
 }
 
-export type Widget = PartWidget | GroupWidget;
+/**
+ * ウィジェットの形（server/src/widgets.js の WIDGET_SHAPES と同じ）。省略したときは rect（今までの角の少し丸い四角）。
+ * まとめたウィジェットでは全体にだけ付ける（中のウィジェットには付けない）
+ */
+export type WidgetShape = "rect" | "rounded" | "sharp" | "circle" | "ellipse";
+
+export type Widget = (PartWidget | GroupWidget) & { shape?: WidgetShape };
 
 /**
  * 使っているうちに変わるウィジェットの中身（キャンバスに置くと保存される）。

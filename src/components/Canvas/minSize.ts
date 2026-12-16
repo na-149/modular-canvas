@@ -36,6 +36,29 @@ const PART_MIN: Record<PartWidget["kind"], { w: number; body: number }> = {
  * customHeight … AI が作ったもの 1 つだけのとき、その中身の等倍の高さ（分かれば、縮めすぎないように使う）
  */
 export function minWidgetSize(widget: Widget, customHeight?: number | null): { w: number; h: number } {
+  return withShape(widget, minBoxSize(widget, customHeight));
+}
+
+/** 丸・楕円の中身を入れる内側の四角の、外側に対する割合（AiChat.css の widget__shape-inner の inset 14.6% と合わせる） */
+const ROUND_INNER = 1 - 2 * 0.146;
+
+/**
+ * 丸・楕円は、内側の四角に四角のときの限界が入る大きさにする。丸は高さが幅と同じなので、幅と高さの大きいほうに合わせる。
+ * server/src/widgets.js の withShape と同じ計算
+ */
+function withShape(widget: Widget, box: { w: number; h: number }): { w: number; h: number } {
+  if (widget.shape === "circle") {
+    const side = Math.min(MAX_SIZE, Math.ceil(Math.max(box.w, box.h) / ROUND_INNER));
+    return { w: side, h: side };
+  }
+  if (widget.shape === "ellipse") {
+    return { w: Math.min(MAX_SIZE, Math.ceil(box.w / ROUND_INNER)), h: Math.min(MAX_SIZE, Math.ceil(box.h / ROUND_INNER)) };
+  }
+  return box;
+}
+
+/** 四角のときの限界 */
+function minBoxSize(widget: Widget, customHeight?: number | null): { w: number; h: number } {
   if (widget.kind === "group") {
     // 中のどれもが、いちばん小さい大きさで縦に並べられる高さ
     const w = Math.max(GROUP_W, ...widget.items.map((item) => PART_MIN[item.kind].w));
