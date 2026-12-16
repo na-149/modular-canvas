@@ -510,6 +510,10 @@ function PlacedWidgetView({
           onPointerCancel: () => endDrag(false),
           onKeyDown,
         }}
+        menuItems={[
+          ...(isGroup ? [{ key: "split", label: t("canvas.splitShort"), onSelect: () => onSplit(placed.id) }] : []),
+          { key: "remove", label: t("canvas.menuRemove"), onSelect: () => onRemove(placed.id), danger: true },
+        ]}
         actions={
           <>
           {isGroup && (

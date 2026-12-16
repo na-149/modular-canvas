@@ -1,8 +1,9 @@
-import { FormEvent, HTMLAttributes, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { FormEvent, HTMLAttributes, MouseEvent, ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { GroupWidget as GroupWidgetData, PartState, PartWidget, TodoEntry, Widget, WidgetShape, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import { FavoriteButton } from "../Favorites/favorites";
+import { FavoriteButton, useFavorites } from "../Favorites/favorites";
+import WidgetMenu, { WidgetMenuItem } from "./WidgetMenu";
 import { AdminLoginsWidget, AdminLogsWidget, AdminUsersWidget } from "../AdminWidgets/AdminWidgets";
 import WidgetSettings from "./WidgetSettings";
 import { useCanvasItem } from "../Canvas/canvasItem";
@@ -23,6 +24,9 @@ import { useCanvasSources } from "../Canvas/canvasSources";
  *
  * widget.shape で形を変える（AiChat.css の widget--shape-*）。丸と楕円（widget--round）は、名前を上のふち、
  * ⚙・☆・× など（widget__tools）を下のふちに置き、中身を円の中の横長の四角に置く（⚙ で設定しているあいだは四角で出す）。
+ *
+ * 右クリック（キーボードのメニューキー・Shift + F10）で、設定・お気に入り・menuItems（キャンバスの分ける・削除）のメニューを出す。
+ * 入力欄や文の中では、コピーや貼り付けができるようにブラウザのメニューのままにする。
  */
 interface WidgetCardProps {
   widget: Widget;
@@ -34,15 +38,54 @@ interface WidgetCardProps {
   preview?: boolean;
   /** 見出しの右に並べるボタン（キャンバスから取り除く など）。お気に入りの ☆ はいつも付く */
   actions?: ReactNode;
+  /** 右クリックのメニューの、設定とお気に入りのあとに並べる項目（キャンバスの分ける・削除 など） */
+  menuItems?: WidgetMenuItem[];
   /** 見出しに付ける属性（キャンバスではドラッグで動かす取っ手にする） */
   headerProps?: HTMLAttributes<HTMLElement>;
   className?: string;
 }
 
-export default function WidgetCard({ widget, state, onStateChange, onWidgetChange, preview, actions, headerProps, className }: WidgetCardProps) {
+export default function WidgetCard({
+  widget,
+  state,
+  onStateChange,
+  onWidgetChange,
+  preview,
+  actions,
+  menuItems,
+  headerProps,
+  className,
+}: WidgetCardProps) {
   const { t } = usePreferences();
+  const { find, toggle } = useFavorites();
   const [editing, setEditing] = useState(false);
+  /** 右クリックのメニュー（出す場所） */
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const settingsId = useId();
+
+  const onContextMenu = (e: MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    // 入力欄・選んだ文の上では、ブラウザのメニュー（コピー・貼り付け）を使えるようにする
+    if (target.closest("input, textarea, select, [contenteditable]") || !window.getSelection()?.isCollapsed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // キーボードから開いたとき（座標が 0）は、見出しの左下に出す
+    const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+    const r = (target.closest(".widget__head") ?? e.currentTarget).getBoundingClientRect();
+    setMenu(fromKeyboard ? { x: r.left + 8, y: r.top + Math.min(r.height, 40) } : { x: e.clientX, y: e.clientY });
+  };
+  const favorite = find(widget) !== undefined;
+  const items: WidgetMenuItem[] = [
+    ...(onWidgetChange ? [{ key: "settings", label: t("widget.settings"), onSelect: () => setEditing(true) }] : []),
+    {
+      key: "favorite",
+      label: t(favorite ? "widget.menuFavoriteRemove" : "favorites.register"),
+      onSelect: () => void toggle(widget, state),
+    },
+    ...(menuItems ?? []),
+  ];
+
   // 丸・楕円は中が狭いので、設定しているあいだだけ四角で出す
   const shape = editing && isRoundShape(widget.shape) ? "rect" : (widget.shape ?? "rect");
   const round = isRoundShape(shape);
@@ -50,6 +93,7 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
     <section
       className={`widget widget--shape-${shape}${round ? " widget--round" : ""}${preview ? " widget--preview" : ""}${className ? ` ${className}` : ""}`}
       aria-label={widget.title}
+      onContextMenu={onContextMenu}
     >
       <header {...headerProps} className={`widget__head${headerProps?.className ? ` ${headerProps.className}` : ""}`}>
         <span className="widget__title">{widget.title}</span>
@@ -92,6 +136,7 @@ export default function WidgetCard({ widget, state, onStateChange, onWidgetChang
           <WidgetBody widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />
         )}
       </div>
+      {menu && <WidgetMenu x={menu.x} y={menu.y} label={t("widget.menu", { title: widget.title })} items={items} onClose={closeMenu} />}
     </section>
   );
 }
