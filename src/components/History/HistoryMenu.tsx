@@ -3,10 +3,9 @@ import { CanvasError, clearHistory, HistoryWidget, listHistory, removeHistory } 
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import ChatWidgetItem, { CanvasDropTarget, ViewportPoint } from "../AiChat/ChatWidgetItem";
+import type { CanvasDropTarget, ViewportPoint } from "../AiChat/ChatWidgetItem";
 import { KIND_LABEL } from "../AiChat/Widgets";
-import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
-import "./HistoryMenu.css";
+import WidgetListItem from "../WidgetList/WidgetListItem";
 
 interface HistoryMenuProps {
   token: string;
@@ -19,10 +18,8 @@ interface HistoryMenuProps {
 }
 
 /**
- * 上部バーの「履歴」。AI チャットで作ったウィジェットを新しい順に並べ、もう一度キャンバスに置ける。
- *   キャンバスに置く … 押した回数だけ置く
- *   見本 … 中身を見せる。見本はチャットと同じく、つかんでキャンバスまでドラッグして置ける（⚙ で設定を変えてから置くこともできる）
- *   × … 履歴から消す（「すべて消す」で全部）
+ * 上部バーの「履歴」。AI チャットで作ったウィジェットを新しい順（日ごと）に並べ、もう一度キャンバスに置ける。
+ * 1 件ずつの行はお気に入り・管理ウィジェットと同じ（WidgetListItem）。× で履歴から消し、「すべて消す」で全部消す。
  * 名前・種類・頼んだ文で絞り込める。開くたびにサーバーから読み直す（サーバーは server/src/history.js）。
  * Esc・「×」・もう一度ボタンを押すと閉じる。
  */
@@ -113,6 +110,7 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
     return result;
   }, [filtered, language, t]);
 
+  const timeFormat = useMemo(() => new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }), [language]);
   const panelId = `${uid}-panel`;
 
   return (
@@ -133,7 +131,7 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
         <section
           ref={panelRef}
           id={panelId}
-          className={`ai-chat history${dragging ? " ai-chat--dragging" : ""}`}
+          className={`ai-chat widget-list-panel${dragging ? " ai-chat--dragging" : ""}`}
           aria-label={t("history.label")}
           tabIndex={-1}
           onKeyDown={(e) => {
@@ -147,10 +145,10 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
             <span className="ai-chat__title">
               <HistoryIcon />
               {t("history.label")}
-              {history && <span className="history__count">{history.length}</span>}
+              {history && <span className="widget-list__count">{history.length}</span>}
             </span>
             {!!history?.length && (
-              <button type="button" className="history__clear" onClick={removeAll}>
+              <button type="button" className="widget-list__head-action" onClick={removeAll}>
                 {t("history.clear")}
               </button>
             )}
@@ -160,7 +158,7 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
           </header>
 
           {!!history?.length && (
-            <div className="history__search">
+            <div className="widget-list__search">
               <input
                 type="search"
                 aria-label={t("history.search")}
@@ -173,28 +171,33 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
           )}
 
           {error && (
-            <p className="history__error" role="alert">
+            <p className="widget-list__error widget-list__error--panel" role="alert">
               {t(error)}
             </p>
           )}
 
           {history === null ? (
-            !error && <p className="history__empty">{t("history.loading")}</p>
+            !error && <p className="widget-list__empty">{t("history.loading")}</p>
           ) : history.length === 0 ? (
-            <p className="history__empty">{t("history.empty")}</p>
+            <p className="widget-list__empty">{t("history.empty")}</p>
           ) : filtered.length === 0 ? (
-            <p className="history__empty">{t("history.noMatch")}</p>
+            <p className="widget-list__empty">{t("history.noMatch")}</p>
           ) : (
-            <div className="history__list">
+            <div className="widget-list widget-list--grouped">
               {groups.map((g) => (
-                <section key={g.label} className="history__group" aria-label={g.label}>
-                  <h3 className="history__day">{g.label}</h3>
-                  <ul className="history__items">
+                <section key={g.label} aria-label={g.label}>
+                  <h3 className="widget-list__day">{g.label}</h3>
+                  <ul className="widget-list__group">
                     {g.items.map((item) => (
-                      <HistoryRow
+                      <WidgetListItem
                         key={item.id}
-                        item={item}
+                        widget={item.widget}
+                        state={null}
+                        meta={<time dateTime={item.createdAt}>{timeFormat.format(new Date(item.createdAt))}</time>}
+                        description={item.prompt ? t("history.prompt", { prompt: item.prompt }) : undefined}
                         onRemove={() => remove(item)}
+                        removeLabel={t("history.remove")}
+                        removeAriaLabel={t("history.removeLabel", { title: item.widget.title })}
                         onPlaceWidget={onPlaceWidget}
                         canvasDrop={canvasDrop}
                         onDraggingChange={setDragging}
@@ -211,86 +214,10 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
   );
 }
 
-interface HistoryRowProps extends Pick<HistoryMenuProps, "onPlaceWidget" | "canvasDrop"> {
-  item: HistoryWidget;
-  onRemove: () => void;
-  onDraggingChange: (dragging: boolean) => void;
-}
-
-function HistoryRow({ item, onRemove, onPlaceWidget, canvasDrop, onDraggingChange }: HistoryRowProps) {
-  const { t, language } = usePreferences();
-  /** 見本で設定を変えたら、置くときもその設定にする（履歴そのものは変えない） */
-  const [widget, setWidget] = useState(item.widget);
-  const [showPreview, setShowPreview] = useState(false);
-  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(widget, null));
-  const previewId = useId();
-  const time = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt));
-
-  return (
-    <li className="history__item">
-      <div className="history__info">
-        <span className="history__title">{widget.title}</span>
-        <span className="widget__kind">{t(KIND_LABEL[widget.kind])}</span>
-        <time className="history__time" dateTime={item.createdAt}>
-          {time}
-        </time>
-        <button
-          type="button"
-          className="widget__icon-btn"
-          onClick={onRemove}
-          aria-label={t("history.removeLabel", { title: widget.title })}
-          title={t("history.remove")}
-        >
-          ×
-        </button>
-      </div>
-      {item.prompt && <p className="history__prompt">{t("history.prompt", { prompt: item.prompt })}</p>}
-
-      <div className="history__actions">
-        <button type="button" className="widget__btn" onClick={() => setShowPreview((v) => !v)} aria-expanded={showPreview} aria-controls={previewId}>
-          {t(showPreview ? "history.hidePreview" : "history.showPreview")}
-        </button>
-        {/* 見本を開いているときは、見本の下の「キャンバスに置く」を使う（見本はドラッグでも置ける） */}
-        {!showPreview && (
-          <>
-            <PlaceStatus placed={placed} pending={pending} />
-            <button
-              type="button"
-              className="widget__btn widget__btn--primary"
-              onClick={() => place()}
-              aria-label={t("favorites.placeLabel", { title: widget.title })}
-            >
-              {t("chat.place")}
-            </button>
-          </>
-        )}
-      </div>
-      {showPreview ? (
-        <div id={previewId} className="history__preview">
-          <ChatWidgetItem
-            widget={widget}
-            state={null}
-            onWidgetChange={setWidget}
-            onPlaceWidget={onPlaceWidget}
-            canvasDrop={canvasDrop}
-            onDraggingChange={onDraggingChange}
-          />
-        </div>
-      ) : (
-        error && (
-          <p className="history__error" role="alert">
-            {t(error)}
-          </p>
-        )
-      )}
-    </li>
-  );
-}
-
 /** 時計に戻る矢印（履歴） */
 function HistoryIcon() {
   return (
-    <svg className="history__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="ai-chat__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5" />
       <path d="M12 7v5l3 2" />

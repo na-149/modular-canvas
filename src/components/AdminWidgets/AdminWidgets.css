@@ -222,18 +222,3 @@
   color: var(--c-text-muted);
 }
 
-/* 管理ウィジェットの一覧（パネルの形は .ai-chat / .favorites を使う） */
-.admin-menu__note {
-  margin: 0;
-  padding: 12px 16px 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--c-text-muted);
-}
-
-.admin-menu__desc {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--c-text-muted);
-}

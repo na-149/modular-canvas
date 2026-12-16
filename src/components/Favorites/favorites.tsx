@@ -148,9 +148,10 @@ export function FavoriteButton({ widget, state }: { widget: Widget; state: Widge
   );
 }
 
-export function StarIcon({ filled }: { filled: boolean }) {
+/** 星の形。size は上部バーとパネルの見出しでは 16（ほかのパネルのアイコンとそろえる） */
+export function StarIcon({ filled, className, size = 15 }: { filled: boolean; className?: string; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
       <path
         d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z"
         fill={filled ? "currentColor" : "none"}
