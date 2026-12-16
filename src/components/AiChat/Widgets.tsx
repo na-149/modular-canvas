@@ -22,8 +22,8 @@ import { useCanvasSources } from "../Canvas/canvasSources";
  *
  * group（まとめたウィジェット）は、中のウィジェットを上から順に並べる。中身も設定も 1 つずつ別に持つ。
  *
- * widget.shape で形を変える（AiChat.css の widget--shape-*）。丸と楕円（widget--round）は、名前を上のふち、
- * ⚙・☆・× など（widget__tools）を下のふちに置き、中身を円の中の横長の四角に置く（⚙ で設定しているあいだは四角で出す）。
+ * widget.shape で形を変える（AiChat.css の widget--shape-*）。どの形でも、名前を上の真ん中、⚙・☆・× など（widget__tools）を
+ * 下の真ん中のバーに置き、中身をそのあいだに置く。丸と楕円（widget--round）は中身を円の中の横長の四角に置く（⚙ で設定しているあいだは四角で出す）。
  *
  * 右クリック（キーボードのメニューキー・Shift + F10）で、設定・お気に入り・menuItems（キャンバスの分ける・削除）のメニューを出す。
  * 入力欄や文の中では、コピーや貼り付けができるようにブラウザのメニューのままにする。
@@ -70,10 +70,10 @@ export default function WidgetCard({
     if (target.closest("input, textarea, select, [contenteditable]") || !window.getSelection()?.isCollapsed) return;
     e.preventDefault();
     e.stopPropagation();
-    // キーボードから開いたとき（座標が 0）は、見出しの左下に出す
+    // キーボードから開いたとき（座標が 0）は、名前の左下に出す
     const fromKeyboard = e.clientX === 0 && e.clientY === 0;
-    const r = (target.closest(".widget__head") ?? e.currentTarget).getBoundingClientRect();
-    setMenu(fromKeyboard ? { x: r.left + 8, y: r.top + Math.min(r.height, 40) } : { x: e.clientX, y: e.clientY });
+    const r = (e.currentTarget.querySelector(".widget__title") ?? e.currentTarget).getBoundingClientRect();
+    setMenu(fromKeyboard ? { x: r.left, y: r.bottom + 4 } : { x: e.clientX, y: e.clientY });
   };
   const favorite = find(widget) !== undefined;
   const items: WidgetMenuItem[] = [

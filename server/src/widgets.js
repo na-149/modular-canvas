@@ -389,7 +389,7 @@ const SIZE_PART_HEAD_H = 30;
 const PART_MIN_SIZE = {
   clock: { w: 240, body: 69 },
   timer: { w: 240, body: 129 },
-  counter: { w: 260, body: 69 },
+  counter: { w: 260, body: 107 },
   memo: { w: 240, body: 89 },
   todo: { w: 240, body: 159 },
   custom: { w: 310, body: 100 },
@@ -409,10 +409,20 @@ const ROUND_BODY_W = 0.8;
 const ROUND_BODY_H = 0.58;
 const ROUND_MIN_H = 190;
 const MAX_WIDGET_SIZE = 2000; // canvas.js の MAX_SIZE と同じ
+/** 四角い形の、上の名前と下のボタンのバーの分の余白と、前の中身の上下の余白（画面の minSize.ts と同じ） */
+const TITLE_AREA = 44;
+const TOOLS_AREA = 52;
+const BODY_PAD_Y = 12 * 2;
 
-/** 丸・楕円は見出しの高さがいらず、中身が内側の四角に入る大きさにする（画面の minSize.ts の withShape と同じ） */
+/**
+ * 形に合わせた大きさにする（画面の minSize.ts の withShape と同じ）。
+ * 四角い形は名前とバーの分の余白を足し、丸・楕円は中身が内側の四角に入る大きさにする
+ */
 function withShape(widget, box) {
-  if (widget?.shape !== "circle" && widget?.shape !== "ellipse") return box;
+  if (widget?.shape !== "circle" && widget?.shape !== "ellipse") {
+    const pad = widget?.kind === "custom" ? 0 : BODY_PAD_Y;
+    return { w: box.w, h: Math.min(MAX_WIDGET_SIZE, box.h - (SIZE_HEAD_H - 2) - pad + TITLE_AREA + TOOLS_AREA) };
+  }
   const w = Math.ceil(box.w / ROUND_BODY_W);
   const h = Math.max(ROUND_MIN_H, Math.ceil((box.h - SIZE_HEAD_H) / ROUND_BODY_H));
   if (widget.shape === "circle") {
