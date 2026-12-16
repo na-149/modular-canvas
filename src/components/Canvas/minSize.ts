@@ -39,22 +39,25 @@ export function minWidgetSize(widget: Widget, customHeight?: number | null): { w
   return withShape(widget, minBoxSize(widget, customHeight));
 }
 
-/** 丸・楕円の中身を入れる内側の四角の、外側に対する割合（AiChat.css の widget__shape-inner の inset 14.6% と合わせる） */
-const ROUND_INNER = 1 - 2 * 0.146;
+/** 丸・楕円の中身を置く内側の四角の、外側に対する幅と高さの割合（AiChat.css の .widget--round > .widget__body の inset 21% 10% と合わせる） */
+const ROUND_BODY_W = 0.8;
+const ROUND_BODY_H = 0.58;
+/** 丸・楕円の、上のふちの名前と下のふちのボタンのバーが入る高さ */
+const ROUND_MIN_H = 190;
 
 /**
- * 丸・楕円は、内側の四角に四角のときの限界が入る大きさにする。丸は高さが幅と同じなので、幅と高さの大きいほうに合わせる。
- * server/src/widgets.js の withShape と同じ計算
+ * 丸・楕円は、名前とボタンをふちに置くので見出しの高さはいらない。中身が内側の四角に入る大きさにする。
+ * 丸は高さが幅と同じなので、幅と高さの大きいほうに合わせる。server/src/widgets.js の withShape と同じ計算
  */
 function withShape(widget: Widget, box: { w: number; h: number }): { w: number; h: number } {
+  if (widget.shape !== "circle" && widget.shape !== "ellipse") return box;
+  const w = Math.ceil(box.w / ROUND_BODY_W);
+  const h = Math.max(ROUND_MIN_H, Math.ceil((box.h - HEAD_H) / ROUND_BODY_H));
   if (widget.shape === "circle") {
-    const side = Math.min(MAX_SIZE, Math.ceil(Math.max(box.w, box.h) / ROUND_INNER));
+    const side = Math.min(MAX_SIZE, Math.max(w, h));
     return { w: side, h: side };
   }
-  if (widget.shape === "ellipse") {
-    return { w: Math.min(MAX_SIZE, Math.ceil(box.w / ROUND_INNER)), h: Math.min(MAX_SIZE, Math.ceil(box.h / ROUND_INNER)) };
-  }
-  return box;
+  return { w: Math.min(MAX_SIZE, w), h: Math.min(MAX_SIZE, h) };
 }
 
 /** 四角のときの限界 */

@@ -878,8 +878,14 @@
 }
 
 /* ===== ウィジェットの形（⚙ の「形」。Widgets.tsx の widget--shape-*） =====
-   rect は今までどおり。丸と楕円は、見出しと中身を内側の四角（widget__shape-inner）に入れる。
-   内側の四角は、円（楕円）に収まるいちばん大きな四角（ふちから 14.6% 内側。top/bottom の % は高さ、left/right の % は幅が基準） */
+   形だけを変えると中のボタンや入力欄が浮くので、それぞれの形に合わせて角や置き場所も変える */
+
+/* 見出しの ⚙・☆・× など。四角い形では、見出しにそのまま並べる */
+.widget__tools {
+  display: contents;
+}
+
+/* 角丸：ボタン・入力欄も丸くし、余白を広げて角に寄りすぎないようにする */
 .widget--shape-rounded {
   border-radius: 28px;
 }
@@ -893,12 +899,35 @@
   padding-bottom: 18px;
 }
 
+.widget--shape-rounded :is(.widget__btn, .widget__input),
+.widget--round :is(.widget__btn, .widget__input) {
+  border-radius: 999px;
+}
+
+.widget--shape-rounded .widget__input,
+.widget--round .widget__input {
+  padding-inline: 14px;
+}
+
+.widget--shape-rounded .widget-memo,
+.widget--round .widget-memo {
+  border-radius: 14px;
+}
+
+/* 角なし：中のボタン・入力欄・小さなボタンも角をなくす */
 .widget--shape-sharp {
   border-radius: 0;
 }
 
-.widget--shape-circle,
-.widget--shape-ellipse {
+.widget--shape-sharp :is(.widget__btn, .widget__input, .widget-memo, .widget__kind, .widget__icon-btn, .widget-todo__remove) {
+  border-radius: 0;
+}
+
+/* ----- 丸・楕円（widget--round） -----
+   名前は上のふちの真ん中、⚙・☆・× は下のふちの丸いバーに置く。
+   中身は、円（楕円）に角まで収まる横長の四角（上下 21%・左右 10% 内側。幅 80%・高さ 58%）に置く。
+   この割合は src/components/Canvas/minSize.ts の ROUND_BODY_W / ROUND_BODY_H と合わせる */
+.widget--round {
   position: relative;
   border-radius: 50%;
 }
@@ -907,50 +936,160 @@
   aspect-ratio: 1;
 }
 
-/* 高さを決めていなければ 3:2 の楕円。ふちをドラッグして高さを決めたら、その高さにする */
+/* 高さを決めていなければ 3:2 の楕円（キャンバスでは中身が入る高さを決めて出す） */
 .widget--shape-ellipse {
   aspect-ratio: 3 / 2;
 }
 
-.widget__shape-inner {
+/* 見出しはカード全体に重ねる（キャンバスでのドラッグとキーボードの選択はそのまま使う）。
+   押せるのは名前と下のバーだけにして、中身の操作のじゃまをしない */
+.widget--round > .widget__head {
   position: absolute;
-  inset: 14.6%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  inset: 0;
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
-.widget__shape-inner > .widget__head {
-  flex: none;
-  justify-content: center;
-  padding: 0 0 6px;
-  background: none;
+.widget--round > .widget__head > .widget__title {
+  position: absolute;
+  bottom: 80%;
+  left: 24%;
+  right: 24%;
+  padding-bottom: 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
   border-bottom: 1px solid var(--c-border);
+  pointer-events: auto;
 }
 
 /* 狭いので種類の名前は出さない */
-.widget__shape-inner .widget__kind {
+.widget--round > .widget__head > .widget__kind {
   display: none;
 }
 
-.widget__shape-inner > .widget__body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px 0 0;
+.widget--round .widget__tools {
+  position: absolute;
+  top: 81%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  background: var(--c-surface-muted);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.widget--round .widget__tools .widget__icon-btn {
+  margin-right: 0;
+  border-radius: 999px;
+}
+
+.widget--round > .widget__body {
+  position: absolute;
+  inset: 21% 10%;
+  container-type: size;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
-/* 中身が多いときは上から並べる（真ん中にするとはみ出した上の部分が見えなくなる） */
-.widget__shape-inner > .widget__body > * {
+.widget--round > .widget__body > * {
   flex: none;
-  margin-block: auto;
 }
 
-.widget__shape-inner > .widget__body > .widget-settings {
-  margin-block: 0;
+/* 時計・タイマー・カウンターは、空いた所に合わせて大きくする */
+.widget--round > .widget__body > .widget-clock .widget-clock__time {
+  font-size: clamp(16px, min(11.6cqi, 34cqh), 240px);
+}
+
+.widget--round > .widget__body > .widget-clock .widget-clock__date {
+  font-size: clamp(11px, min(4.35cqi, 10cqh), 32px);
+}
+
+.widget--round > .widget__body > .widget-timer .widget-timer__time {
+  font-size: clamp(16px, min(13cqi, calc((100cqh - 80px) * 0.75)), 240px);
+}
+
+.widget--round .widget-timer__done {
+  margin-bottom: 6px;
+}
+
+/* カウンター：− 値 ＋ を 1 段目、リセットを 2 段目の真ん中に置く（横幅の狭い上下のふちに寄らないように） */
+.widget--round .widget-counter {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.widget--round .widget-counter::after {
+  content: "";
+  order: 1;
+  flex-basis: 100%;
+}
+
+.widget--round .widget-counter > .widget__btn:last-child {
+  order: 2;
+}
+
+.widget--round > .widget__body > .widget-counter .widget-counter__value {
+  font-size: clamp(16px, min(14cqi, 30cqh), 200px);
+}
+
+/* メモは入力欄を空いた所いっぱいに広げる */
+.widget--round > .widget__body > .widget-memo {
+  flex: 1;
+  min-height: 40px;
+  resize: none;
+}
+
+/* ToDo は追加の入力欄をいつも見えるようにして、一覧だけをスクロールする */
+.widget--round > .widget__body > .widget-todo {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.widget--round > .widget__body > .widget-todo .widget-todo__list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.widget--round .widget-todo__hidden {
+  text-align: center;
+}
+
+/* AI が作ったものと管理ウィジェットは、内側の四角いっぱいに広げる */
+.widget--round > .widget__body > :is(.widget-custom, .admin-widget) {
+  flex: 1;
+  min-height: 0;
+}
+
+/* まとめたものは、区切り線を内側の四角の端までにする */
+.widget--round .widget-group {
+  margin: 0;
+}
+
+.widget--round .widget-group__part {
+  padding-inline: 0;
+}
+
+.widget--round .widget-group__part--custom .widget-custom {
+  margin: 0;
+  width: 100%;
 }
 
 .widget-settings__shapes {
