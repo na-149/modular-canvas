@@ -600,3 +600,8 @@
   min-height: 40px;
   resize: none;
 }
+
+/* 高さを決めた楕円は、決めた幅と高さにする（aspect-ratio で幅が計算し直されないように） */
+.canvas__item--fixed-height .widget--shape-ellipse {
+  aspect-ratio: auto;
+}

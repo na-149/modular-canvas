@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useId, useMemo, useState } from "react";
-import type { Widget } from "../../api/chat";
+import type { Widget, WidgetShape } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 
@@ -16,6 +16,7 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
  *   admin_logins … 失敗したログインだけを表示
  *   admin_users  … タイトルだけ
  *   group        … タイトルだけ（中のウィジェットの設定は、それぞれの ⚙ で変える）
+ * どの種類でも形（四角・角丸・角なし・丸・楕円）を選べる。
  * サーバー（server/src/widgets.js の normalizeWidget）でも同じ決まりで確かめ直す。
  */
 
@@ -124,6 +125,7 @@ export default function WidgetSettings({ id, widget, onSave, onCancel }: WidgetS
   const [draft, setDraft] = useState<Widget>(widget);
   const [nums, setNums] = useState<NumberFields>(() => initialNumbers(widget));
   const [error, setError] = useState<MessageKey | null>(null);
+  const [shape, setShape] = useState<WidgetShape>(widget.shape ?? "rect");
   const zones = useMemo(() => (widget.kind === "clock" ? timeZoneOptions(widget.timeZone) : []), [widget]);
 
   const patch = (change: Record<string, unknown>) => setDraft((d) => ({ ...d, ...change }) as Widget);
@@ -133,7 +135,9 @@ export default function WidgetSettings({ id, widget, onSave, onCancel }: WidgetS
     e.preventDefault();
     const result = build(draft, title, nums);
     if (typeof result === "string") return setError(result);
-    onSave(result);
+    // 形は種類ごとの設定とは別に持つ（rect は既定なので入れない）
+    const { shape: _old, ...rest } = result;
+    onSave(shape === "rect" ? (rest as Widget) : ({ ...rest, shape } as Widget));
   };
 
   return (
@@ -258,6 +262,19 @@ export default function WidgetSettings({ id, widget, onSave, onCancel }: WidgetS
         <Check label={t("widget.settingOnlyFailures")} checked={draft.onlyFailures} onChange={(v) => patch({ onlyFailures: v })} />
       )}
 
+      <fieldset className="widget-settings__group">
+        <legend className="widget-settings__label">{t("widget.settingShape")}</legend>
+        <div className="widget-settings__shapes" role="radiogroup" aria-label={t("widget.settingShape")}>
+          {SHAPES.map(([value, label]) => (
+            <label key={value} className={`widget-settings__shape${shape === value ? " widget-settings__shape--active" : ""}`}>
+              <input type="radio" name={`${uid}-shape`} value={value} checked={shape === value} onChange={() => setShape(value)} />
+              <span className={`widget-settings__shape-icon widget-settings__shape-icon--${value}`} aria-hidden="true" />
+              {t(label)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       {error && (
         <p className="widget-settings__error" role="alert">
           {t(error)}
@@ -275,6 +292,15 @@ export default function WidgetSettings({ id, widget, onSave, onCancel }: WidgetS
     </form>
   );
 }
+
+/** 選べる形と、その名前 */
+const SHAPES: [WidgetShape, MessageKey][] = [
+  ["rect", "widget.shapeRect"],
+  ["rounded", "widget.shapeRounded"],
+  ["sharp", "widget.shapeSharp"],
+  ["circle", "widget.shapeCircle"],
+  ["ellipse", "widget.shapeEllipse"],
+];
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
