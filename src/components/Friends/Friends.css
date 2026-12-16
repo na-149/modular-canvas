@@ -183,10 +183,18 @@
   justify-content: flex-end;
 }
 
+/* 何もないとき。ほかのパネル（WidgetList.css の .widget-list__empty）と同じく、パネルの真ん中に出す */
+.friends__body:has(> .friends__empty) {
+  display: flex;
+  flex-direction: column;
+}
+
 .friends__empty {
-  padding: 32px 16px;
+  margin: auto 24px;
+  padding: 16px 0;
   text-align: center;
   font-size: 13px;
+  line-height: 1.7;
   color: var(--c-text-muted);
 }
 

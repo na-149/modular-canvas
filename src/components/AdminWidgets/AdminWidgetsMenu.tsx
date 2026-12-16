@@ -2,13 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
-import { PlaceStatus, usePlaceButton } from "../Canvas/PlaceButton";
+import type { CanvasDropTarget, ViewportPoint } from "../AiChat/ChatWidgetItem";
+import WidgetListItem from "../WidgetList/WidgetListItem";
 
 interface AdminWidgetsMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** キャンバスに置く。失敗したら理由の文言のキーを返す */
-  onPlaceWidget: (widget: Widget, state: WidgetState) => Promise<MessageKey | null>;
+  /** キャンバスに置く。at があればその位置（ドラッグで離した場所）。失敗したら理由の文言のキーを返す */
+  onPlaceWidget: (widget: Widget, state: WidgetState, at?: ViewportPoint) => Promise<MessageKey | null>;
+  canvasDrop: CanvasDropTarget;
 }
 
 interface Preset {
@@ -54,10 +56,12 @@ const PRESETS: Preset[] = [
 
 /**
  * 上部バーの「管理ウィジェット」（管理者にだけ出す）。押すと右側に一覧が開き、キャンバスに置ける。
+ * 1 件ずつの行は履歴・お気に入りと同じ（WidgetListItem）。
  * 置けるかどうかはサーバーでも確かめている（管理者でなければ断られる）。
  */
-export default function AdminWidgetsMenu({ open, onOpenChange, onPlaceWidget }: AdminWidgetsMenuProps) {
+export default function AdminWidgetsMenu({ open, onOpenChange, onPlaceWidget, canvasDrop }: AdminWidgetsMenuProps) {
   const { t } = usePreferences();
+  const [dragging, setDragging] = useState(false);
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -91,7 +95,7 @@ export default function AdminWidgetsMenu({ open, onOpenChange, onPlaceWidget }: 
         <section
           ref={panelRef}
           id={panelId}
-          className="ai-chat favorites"
+          className={`ai-chat widget-list-panel${dragging ? " ai-chat--dragging" : ""}`}
           aria-label={t("adminWidget.menu")}
           tabIndex={-1}
           onKeyDown={(e) => {
@@ -110,46 +114,23 @@ export default function AdminWidgetsMenu({ open, onOpenChange, onPlaceWidget }: 
               ×
             </button>
           </header>
-          <p className="admin-menu__note">{t("adminWidget.menuNote")}</p>
-          <ul className="favorites__list">
+          <p className="widget-list__note">{t("adminWidget.menuNote")}</p>
+          <ul className="widget-list">
             {PRESETS.map((p) => (
-              <PresetRow key={p.id} preset={p} onPlaceWidget={onPlaceWidget} />
+              <WidgetListItem
+                key={p.id}
+                widget={p.widget(t(p.titleKey))}
+                state={null}
+                description={t(p.descriptionKey)}
+                onPlaceWidget={onPlaceWidget}
+                canvasDrop={canvasDrop}
+                onDraggingChange={setDragging}
+              />
             ))}
           </ul>
         </section>
       )}
     </>
-  );
-}
-
-function PresetRow({ preset, onPlaceWidget }: { preset: Preset } & Pick<AdminWidgetsMenuProps, "onPlaceWidget">) {
-  const { t } = usePreferences();
-  const title = t(preset.titleKey);
-  const { place, placed, pending, error } = usePlaceButton(() => onPlaceWidget(preset.widget(title), null));
-
-  return (
-    <li className="favorites__item">
-      <div className="favorites__info">
-        <span className="favorites__title">{title}</span>
-      </div>
-      <p className="admin-menu__desc">{t(preset.descriptionKey)}</p>
-      {error && (
-        <p className="favorites__error" role="alert">
-          {t(error)}
-        </p>
-      )}
-      <div className="favorites__actions">
-        <PlaceStatus placed={placed} pending={pending} />
-        <button
-          type="button"
-          className="widget__btn widget__btn--primary"
-          onClick={place}
-          aria-label={t("favorites.placeLabel", { title })}
-        >
-          {t("chat.place")}
-        </button>
-      </div>
-    </li>
   );
 }
 

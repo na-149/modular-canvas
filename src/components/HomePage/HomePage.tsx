@@ -92,12 +92,23 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
                   canvasDrop={canvasDrop}
                 />
                 <FriendsMenu token={token} myId={user.id} friends={friends} open={panel === "friends"} onOpenChange={panelSetter("friends")} />
-                <FavoritesMenu open={panel === "favorites"} onOpenChange={panelSetter("favorites")} onPlaceWidget={canvas.place} />
+                <FavoritesMenu
+                  open={panel === "favorites"}
+                  onOpenChange={panelSetter("favorites")}
+                  onPlaceWidget={canvas.place}
+                  canvasDrop={canvasDrop}
+                />
                 {user.role === "admin" && (
-                  <AdminWidgetsMenu open={panel === "admin"} onOpenChange={panelSetter("admin")} onPlaceWidget={canvas.place} />
+                  <AdminWidgetsMenu
+                    open={panel === "admin"}
+                    onOpenChange={panelSetter("admin")}
+                    onPlaceWidget={canvas.place}
+                    canvasDrop={canvasDrop}
+                  />
                 )}
                 {user.role === "admin" && (
                   <Link to="/admin" className="home__btn">
+                    <ConsoleIcon />
                     {t("common.adminConsole")}
                   </Link>
                 )}
@@ -171,5 +182,16 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
         </CanvasSourcesProvider>
       </FavoritesProvider>
     </SessionTokenProvider>
+  );
+}
+
+/** 管理画面（ほかのボタンと同じく、名前の前にアイコンを置く） */
+function ConsoleIcon() {
+  return (
+    <svg className="ai-chat__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="14" rx="2" />
+      <path d="M8 21h8" />
+      <path d="M7 9l3 2-3 2" />
+    </svg>
   );
 }

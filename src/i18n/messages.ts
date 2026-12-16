@@ -206,6 +206,10 @@ const ja = {
   "favorites.errorTooMany": "お気に入りに登録できるのは 100 個までです。いらないものを外してください。",
   "favorites.errorFailed": "お気に入りを保存できませんでした。時間をおいて再度お試しください。",
 
+  // 上部バーのパネルのウィジェットの一覧（履歴・お気に入り・管理ウィジェットで共通）
+  "widgetList.showPreview": "見本を見る",
+  "widgetList.hidePreview": "見本を閉じる",
+
   // 履歴（AI チャットで作ったウィジェット）
   "history.label": "履歴",
   "history.empty": "AI チャットで作ったウィジェットが、ここに新しい順に残ります。残したものは何度でもキャンバスに置けます。",
@@ -215,8 +219,6 @@ const ja = {
   "history.today": "今日",
   "history.yesterday": "昨日",
   "history.prompt": "「{prompt}」と頼んだとき",
-  "history.showPreview": "見本を見る",
-  "history.hidePreview": "見本を閉じる",
   "history.remove": "履歴から消す",
   "history.removeLabel": "「{title}」を履歴から消す",
   "history.clear": "すべて消す",
@@ -585,6 +587,10 @@ const en: Record<MessageKey, string> = {
   "favorites.errorTooMany": "You can have up to 100 favorites. Remove some you no longer need.",
   "favorites.errorFailed": "Couldn't save your favorites. Please try again later.",
 
+  // Widget lists in the top-bar panels (history, favorites, admin widgets)
+  "widgetList.showPreview": "Show preview",
+  "widgetList.hidePreview": "Hide preview",
+
   // History (widgets made in AI Chat)
   "history.label": "History",
   "history.empty": "Widgets you make in AI Chat are kept here, newest first. You can place them on the canvas as many times as you like.",
@@ -594,8 +600,6 @@ const en: Record<MessageKey, string> = {
   "history.today": "Today",
   "history.yesterday": "Yesterday",
   "history.prompt": "Requested: \"{prompt}\"",
-  "history.showPreview": "Show preview",
-  "history.hidePreview": "Hide preview",
   "history.remove": "Remove from history",
   "history.removeLabel": "Remove \"{title}\" from history",
   "history.clear": "Clear all",
