@@ -6,6 +6,7 @@ import { usePreferences } from "../../preferences/PreferencesProvider";
 import type { CanvasDropTarget, ViewportPoint } from "../AiChat/ChatWidgetItem";
 import { KIND_LABEL } from "../AiChat/Widgets";
 import WidgetListItem from "../WidgetList/WidgetListItem";
+import { useConfirm, useConfirmDelete } from "../ConfirmDialog/ConfirmDialog";
 
 interface HistoryMenuProps {
   token: string;
@@ -25,6 +26,8 @@ interface HistoryMenuProps {
  */
 export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired, onPlaceWidget, canvasDrop }: HistoryMenuProps) {
   const { t, language } = usePreferences();
+  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -65,6 +68,7 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
   };
 
   const remove = async (item: HistoryWidget) => {
+    if (!(await confirmDelete(t("confirm.history", { title: item.widget.title })))) return;
     setHistory((prev) => prev?.filter((h) => h.id !== item.id) ?? null);
     try {
       await removeHistory(token, item.id);
@@ -76,7 +80,13 @@ export default function HistoryMenu({ token, open, onOpenChange, onLoginRequired
   };
 
   const removeAll = async () => {
-    if (!history?.length || !window.confirm(t("history.confirmClear", { count: history.length }))) return;
+    if (!history?.length) return;
+    const ok = await confirm({
+      title: t("confirm.clearHistoryTitle"),
+      body: t("history.confirmClear", { count: history.length }),
+      confirmLabel: t("confirm.clearHistoryYes"),
+    });
+    if (!ok) return;
     const before = history;
     setHistory([]);
     try {

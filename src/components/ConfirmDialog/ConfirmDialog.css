@@ -1,0 +1,93 @@
+/* ===== 確認画面（ConfirmDialog.tsx。ログアウト・削除など） ===== */
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1200; /* ドラッグ中のウィジェット（1000）・右クリックのメニュー（1100）より手前 */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  animation: confirm-dialog-fade 0.15s ease-out;
+}
+
+.confirm-dialog__dialog {
+  width: min(380px, 100%);
+  padding: 22px 22px 18px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.25);
+  animation: confirm-dialog-pop 0.18s ease-out;
+}
+
+.confirm-dialog__title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.confirm-dialog__body {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-muted);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-dialog__btn {
+  height: 34px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.confirm-dialog__btn:hover {
+  background: var(--c-surface-muted);
+}
+
+.confirm-dialog__btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.confirm-dialog__btn--danger {
+  color: var(--c-surface);
+  background: var(--c-danger);
+  border-color: var(--c-danger);
+}
+
+.confirm-dialog__btn--danger:hover {
+  background: var(--c-danger);
+  filter: brightness(0.92);
+}
+
+@keyframes confirm-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes confirm-dialog-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog,
+  .confirm-dialog__dialog {
+    animation: none;
+  }
+}

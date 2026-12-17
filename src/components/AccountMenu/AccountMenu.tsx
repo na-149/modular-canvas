@@ -1,7 +1,7 @@
 import { KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { SessionUser } from "../../api/auth";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import ConfirmDialog from "../ConfirmDialog/ConfirmDialog";
 import "./AccountMenu.css";
 
 interface AccountMenuProps {
@@ -125,82 +125,18 @@ export default function AccountMenu({ user, onOpenSettings, onLogout }: AccountM
         </div>
       )}
 
-      {confirming &&
-        createPortal(
-          <LogoutConfirm
-            onCancel={() => {
-              setConfirming(false);
-              buttonRef.current?.focus();
-            }}
-            onConfirm={onLogout}
-          />,
-          document.body,
-        )}
-    </div>
-  );
-}
-
-/**
- * ログアウトの確認画面。「ログアウトする」を押したときだけログアウトする。
- * 「キャンセル」・Esc・外側を押すと閉じる（最初は「キャンセル」にフォーカスを置き、うっかり Enter でログアウトしないように）。
- */
-export function LogoutConfirm({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
-  const { t } = usePreferences();
-  const titleId = useId();
-  const bodyId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    cancelRef.current?.focus();
-  }, []);
-
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onCancel();
-      return;
-    }
-    // Tab でダイアログの外へ出ないようにする
-    if (e.key !== "Tab") return;
-    const buttons = [...(dialogRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last?.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first?.focus();
-    }
-  };
-
-  return (
-    <div className="logout-confirm" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div
-        ref={dialogRef}
-        className="logout-confirm__dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-        onKeyDown={onKeyDown}
-      >
-        <h2 id={titleId} className="logout-confirm__title">
-          {t("account.logoutTitle")}
-        </h2>
-        <p id={bodyId} className="logout-confirm__body">
-          {t("account.logoutBody")}
-        </p>
-        <div className="logout-confirm__actions">
-          <button ref={cancelRef} type="button" className="logout-confirm__btn" onClick={onCancel}>
-            {t("common.cancel")}
-          </button>
-          <button type="button" className="logout-confirm__btn logout-confirm__btn--primary" onClick={onConfirm}>
-            {t("account.logoutYes")}
-          </button>
-        </div>
-      </div>
+      {confirming && (
+        <ConfirmDialog
+          title={t("account.logoutTitle")}
+          body={t("account.logoutBody")}
+          confirmLabel={t("account.logoutYes")}
+          onCancel={() => {
+            setConfirming(false);
+            buttonRef.current?.focus();
+          }}
+          onConfirm={onLogout}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useMemo, useRef, useState, WheelEvent } from "react";
 import ArrangePanel from "./ArrangePanel";
+import { useConfirmDelete } from "../ConfirmDialog/ConfirmDialog";
 import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
@@ -77,7 +78,7 @@ const KEY_STEP_LARGE = 64;
  * 編集モードでウィジェットを選ぶと、右下のパネル（ArrangePanel）で位置と大きさを数字でも決められる。
  * 以下は編集モードでの操作。
  * ウィジェットはドラッグするか、選んで矢印キーで動かせる。
- * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（すぐに「元に戻す」ができる）。
+ * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（どれも確認画面を出す。すぐに「元に戻す」もできる）。
  * ほかのウィジェットの上までドラッグして離すと、1 枚にまとまる（見出しの「分ける」で元に戻せる）。
  * ふちをドラッグすると大きさを変えられる（見出しを選んで Alt + 矢印キーでも。ふちのダブルクリックで元の大きさ）。
  * キャンバスには果てがない。何もない所をドラッグするか、ホイール（Shift で横）・矢印キーで見る場所を動かす。
@@ -110,6 +111,15 @@ export default function Canvas({
   /** 編集モードで選んでいるウィジェット（位置と大きさのパネルに出す） */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = editing ? (widgets.find((w) => w.id === selectedId) ?? null) : null;
+  const confirmDelete = useConfirmDelete();
+  /** 削除してよいか確認する（どの消し方でも、必ず確認画面を出す） */
+  const confirmRemove = (id: string) => {
+    const target = widgets.find((w) => w.id === id);
+    return target ? confirmDelete(t("confirm.widget", { title: target.widget.title })) : Promise.resolve(false);
+  };
+  const requestRemove = async (id: string) => {
+    if (await confirmRemove(id)) onRemove(id);
+  };
   const [merge, setMerge] = useState<MergeHover | null>(null);
   /** つかんでいる点の下にあるほかのウィジェット（まとめる先）を探す */
   const findMergeTarget = (sourceId: string, clientX: number, clientY: number): MergeHover | null => {
@@ -197,6 +207,8 @@ export default function Canvas({
           onStateChange={onStateChange}
           onWidgetChange={onWidgetChange}
           onRemove={onRemove}
+          requestRemove={requestRemove}
+          confirmRemove={confirmRemove}
           onCombine={onCombine}
           onSplit={onSplit}
           findMergeTarget={findMergeTarget}
@@ -230,7 +242,7 @@ export default function Canvas({
       </div>
     )}
     {selected && (
-      <ArrangePanel placed={selected} onMove={onMove} onResize={onResize} onRemove={onRemove} onClose={() => setSelectedId(null)} />
+      <ArrangePanel placed={selected} onMove={onMove} onResize={onResize} onRemove={requestRemove} onClose={() => setSelectedId(null)} />
     )}
     </>
   );
@@ -256,6 +268,10 @@ interface PlacedWidgetViewProps
     | "onSheetHover"
   > {
   placed: PlacedWidget;
+  /** 確認画面を出してから削除する（×・メニュー・Delete キー） */
+  requestRemove: (id: string) => void;
+  /** 削除してよいか確認する（ゴミ箱で離したとき。吸い込まれる動きは確認のあとで出す） */
+  confirmRemove: (id: string) => Promise<boolean>;
   findMergeTarget: (sourceId: string, clientX: number, clientY: number) => MergeHover | null;
   onMergeHover: (hover: MergeHover | null) => void;
   /** ほかのウィジェットがこの上に重ねられている（ready: 離すとまとまる / full: 数が多すぎてまとめられない） */
@@ -290,6 +306,8 @@ function PlacedWidgetView({
   onStateChange,
   onWidgetChange,
   onRemove,
+  requestRemove,
+  confirmRemove,
   onCombine,
   onSplit,
   findMergeTarget,
@@ -426,21 +444,30 @@ function PlacedWidgetView({
     }
 
     if (drop && d.overTrash) {
-      // ゴミ箱の上で離した：ゴミ箱の真ん中へ吸い込まれてから削除する
-      const trash = trashRef.current?.getBoundingClientRect();
-      if (!trash || !dragView || prefersReducedMotion()) {
-        onTrashDrop();
-        onRemove(placed.id);
-        return;
-      }
-      setDisposing({
-        dx: trash.left + trash.width / 2 - (dragView.left + d.grabX),
-        dy: trash.top + trash.height / 2 - (dragView.top + d.grabY),
+      // ゴミ箱の上で離した：確認画面を出し、削除するならゴミ箱の真ん中へ吸い込まれてから削除する。
+      // 確認しているあいだはゴミ箱の上に置いたままにし、キャンセルしたら元の場所に戻す
+      const view = dragView;
+      void confirmRemove(placed.id).then((ok) => {
+        if (!ok) {
+          setOverTrash(false);
+          setDragView(null);
+          return;
+        }
+        const trash = trashRef.current?.getBoundingClientRect();
+        if (!trash || !view || prefersReducedMotion()) {
+          onTrashDrop();
+          onRemove(placed.id);
+          return;
+        }
+        setDisposing({
+          dx: trash.left + trash.width / 2 - (view.left + d.grabX),
+          dy: trash.top + trash.height / 2 - (view.top + d.grabY),
+        });
+        setTimeout(() => {
+          onTrashDrop();
+          onRemove(placed.id);
+        }, DISPOSE_MS);
       });
-      setTimeout(() => {
-        onTrashDrop();
-        onRemove(placed.id);
-      }, DISPOSE_MS);
       return;
     }
 
@@ -479,7 +506,7 @@ function PlacedWidgetView({
     }
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      onRemove(placed.id);
+      requestRemove(placed.id);
       return;
     }
     const d = delta[e.key];
@@ -566,7 +593,7 @@ function PlacedWidgetView({
           editing
             ? [
                 ...(isGroup ? [{ key: "split", label: t("canvas.splitShort"), onSelect: () => onSplit(placed.id) }] : []),
-                { key: "remove", label: t("canvas.menuRemove"), onSelect: () => onRemove(placed.id), danger: true },
+                { key: "remove", label: t("canvas.menuRemove"), onSelect: () => requestRemove(placed.id), danger: true },
               ]
             : [{ key: "edit", label: t("canvas.menuEdit"), onSelect: onStartEditing }]
         }
@@ -587,7 +614,7 @@ function PlacedWidgetView({
           <button
             type="button"
             className="widget__icon-btn"
-            onClick={() => onRemove(placed.id)}
+            onClick={() => requestRemove(placed.id)}
             aria-label={t("canvas.remove", { title: placed.widget.title })}
             title={t("canvas.removeShort")}
           >
