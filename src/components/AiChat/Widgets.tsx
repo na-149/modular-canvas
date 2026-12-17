@@ -87,7 +87,8 @@ export default function WidgetCard({
   ];
 
   // 丸・楕円は中が狭いので、設定しているあいだだけ四角で出す
-  const shape = editing && isRoundShape(widget.shape) ? "rect" : (widget.shape ?? "rect");
+  // （キャンバスの編集モードを終えて ⚙ が消えたときは、設定を閉じたものとして扱う）
+  const shape = editing && onWidgetChange && isRoundShape(widget.shape) ? "rect" : (widget.shape ?? "rect");
   const round = isRoundShape(shape);
   return (
     <section

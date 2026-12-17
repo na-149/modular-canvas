@@ -15,6 +15,9 @@ interface SheetBarProps {
   onRemove: (id: string) => void;
   /** 見る場所を原点（最初の場所）に戻す */
   onHome: () => void;
+  /** キャンバスの編集モード（右端のボタンで切り替える） */
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }
 
 /** 名前の長さ（server/src/canvas.js の MAX_SHEET_NAME と合わせる） */
@@ -26,9 +29,10 @@ const MAX_NAME = 40;
  *   ＋ … シートを足す
  *   タブをダブルクリック … 名前を変える
  *   開いているタブの ⋯（または右クリック） … 名前の変更・削除
+ *   右端の「編集」 … キャンバスの編集モード（ウィジェットの位置・大きさ・設定を変える）を切り替える
  * ウィジェットをタブの上までドラッグして離すと、そのシートへ移る（Canvas.tsx）。
  */
-export default function SheetBar({ sheets, activeId, dropTargetId, activeCount, onSelect, onAdd, onRename, onRemove, onHome }: SheetBarProps) {
+export default function SheetBar({ sheets, activeId, dropTargetId, activeCount, onSelect, onAdd, onRename, onRemove, onHome, editing, onEditingChange }: SheetBarProps) {
   const { t } = usePreferences();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -134,6 +138,19 @@ export default function SheetBar({ sheets, activeId, dropTargetId, activeCount, 
       <span className="sheets__spacer" />
       <button type="button" className="sheets__home" onClick={onHome} title={t("canvas.homeHint")}>
         {t("canvas.home")}
+      </button>
+      <button
+        type="button"
+        className={`sheets__edit${editing ? " sheets__edit--on" : ""}`}
+        aria-pressed={editing}
+        onClick={() => onEditingChange(!editing)}
+        title={t("canvas.editHint")}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+        {t(editing ? "canvas.editDone" : "canvas.editMode")}
       </button>
 
       {menu && menuSheet && (

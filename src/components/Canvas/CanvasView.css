@@ -238,3 +238,42 @@
 .sheets__menu-item--danger:hover:not(:disabled) {
   background: var(--c-danger-bg);
 }
+
+/* 編集モードの切り替え（右端） */
+.sheets__edit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 5px;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sheets__edit:hover {
+  background: var(--c-surface-muted);
+}
+
+.sheets__edit--on {
+  color: var(--c-surface);
+  background: var(--c-brand);
+  border-color: var(--c-brand);
+}
+
+.sheets__edit--on:hover {
+  background: var(--c-brand);
+  filter: brightness(1.08);
+}
+
+.sheets__edit:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
