@@ -429,6 +429,72 @@
   text-align: center;
 }
 
+/* 止まっているときの時間の表示。押すと長さを入れる欄に変わる。見た目は文字のまま、触れたら下線を出す */
+.widget-timer__time-btn {
+  padding: 0 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 0.12em;
+  text-decoration-thickness: 2px;
+}
+
+.widget-timer__time-btn:hover {
+  text-decoration-color: var(--c-text-muted, currentColor);
+}
+
+.widget-timer__time-btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+/* 長さを入れる欄（時・分・秒を横に並べる） */
+.widget-timer__fields {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.widget-timer__fields-label {
+  flex-basis: 100%;
+  font-size: 12px;
+  text-align: center;
+  color: var(--c-text-muted, inherit);
+}
+
+.widget-timer__field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+
+/* 欄が狭いので、上下の矢印は出さずに数字だけにする（矢印キーでは増やせる） */
+.widget-timer__field .widget__input {
+  flex: none;
+  width: 44px;
+  padding: 0 4px;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.widget-timer__field .widget__input::-webkit-inner-spin-button,
+.widget-timer__field .widget__input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.widget-timer--setting .widget-timer__done {
+  margin: 4px 0 6px;
+  color: var(--c-danger, var(--c-brand));
+}
+
 /* 0 になったときのお知らせ。高さを固定して、出たり消えたりしてもボタンが動かないようにする */
 .widget-timer__done {
   min-height: 18px;
