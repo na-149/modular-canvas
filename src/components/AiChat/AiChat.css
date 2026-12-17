@@ -879,8 +879,9 @@
 
 /* ===== ウィジェットの形（⚙ の「形」。Widgets.tsx の widget--shape-*） =====
    どの形でも同じ配置にする：名前は上の真ん中（下に線）、⚙・☆・× などは下の真ん中の丸いバー、中身はそのあいだ。
-   見出し（widget__head）はカード全体に重ね（キャンバスでのドラッグとキーボードの選択はそのまま使う）、
-   押せるのは名前と下のバーだけにして、中身の操作のじゃまをしない。
+   見出し（widget__head）はカード全体に重ねて、中身（widget__body）をその上に置く。
+   中身の外（名前のまわり・下のバーのまわり・丸のふち）はどこでも見出しなので、キャンバスではどこをつかんでも動かせる。
+   見出しは角の丸み（border-radius: inherit）どおりにしか当たらないので、丸の外の四隅はつかめない。
    四角い形の、名前とバーのための上下の余白は src/components/Canvas/minSize.ts の TITLE_AREA / TOOLS_AREA と合わせる */
 .widget {
   position: relative;
@@ -894,7 +895,6 @@
   background: none;
   border: 0;
   border-radius: inherit;
-  pointer-events: none;
 }
 
 .widget > .widget__head > .widget__title {
@@ -907,7 +907,6 @@
   line-height: 1.4;
   text-align: center;
   border-bottom: 1px solid var(--c-border);
-  pointer-events: auto;
 }
 
 /* 丸い形に入りきらないので、どの形でも種類の名前は出さない */
@@ -927,7 +926,6 @@
   background: var(--c-surface-muted);
   border: 1px solid var(--c-border);
   border-radius: 999px;
-  pointer-events: auto;
 }
 
 .widget__tools .widget__icon-btn {
@@ -935,13 +933,16 @@
   border-radius: 999px;
 }
 
-/* 四角い形（四角・角丸・角なし）の中身は、名前（上 44px）とバー（下 52px）のあいだに置く */
+/* 四角い形（四角・角丸・角なし）の中身は、名前（上 44px）とバー（下 52px）のあいだに置く。
+   上下は外側の余白（margin）にして、そこを見出し（つかめる所）のままにする。position で見出しより上に重ねる */
 .widget:not(.widget--round) > .widget__body {
-  padding: 44px 12px 52px;
+  position: relative;
+  margin: 44px 0 52px;
+  padding: 0 12px;
 }
 
 .widget:not(.widget--round) > .widget__body:has(> .widget-custom) {
-  padding: 44px 0 52px;
+  padding: 0;
 }
 
 /* カウンターは、どの形でも − 値 ＋ を 1 段目、リセットを 2 段目の真ん中に置く */

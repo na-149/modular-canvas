@@ -20,6 +20,17 @@
   box-shadow: var(--shadow-md);
 }
 
+/* 丸・楕円は、見た目どおりの所だけに当たるようにする（四角い入れ物の四隅は、後ろのキャンバスやウィジェットに届く）。
+   ウィジェット自体は角の丸み（border-radius: 50%）どおりにしか当たらない */
+.canvas__item:has(> .widget--round) {
+  pointer-events: none;
+}
+
+/* 吸い込まれている途中（canvas__item--disposing）は、どこにも当たらないままにする */
+.canvas__item:not(.canvas__item--disposing):has(> .widget--round) > :is(.widget, .canvas__resize) {
+  pointer-events: auto;
+}
+
 .canvas__handle {
   cursor: grab;
   touch-action: none; /* タッチでドラッグしたときに画面ごとスクロールしない */
@@ -406,6 +417,33 @@
   right: -8px;
   bottom: -8px;
   cursor: nwse-resize;
+}
+
+/* 丸・楕円のつまみは、ふちに沿った所だけに置く。上下・左右は真ん中あたり、四隅は楕円の斜め 45° の所（端から 14.6%） */
+.canvas__item:has(> .widget--round) :is(.canvas__resize--n, .canvas__resize--s) {
+  left: 30%;
+  right: 30%;
+}
+
+.canvas__item:has(> .widget--round) :is(.canvas__resize--e, .canvas__resize--w) {
+  top: 30%;
+  bottom: 30%;
+}
+
+.canvas__item:has(> .widget--round) :is(.canvas__resize--nw, .canvas__resize--ne) {
+  top: calc(14.6% - 8px);
+}
+
+.canvas__item:has(> .widget--round) :is(.canvas__resize--sw, .canvas__resize--se) {
+  bottom: calc(14.6% - 8px);
+}
+
+.canvas__item:has(> .widget--round) :is(.canvas__resize--nw, .canvas__resize--sw) {
+  left: calc(14.6% - 8px);
+}
+
+.canvas__item:has(> .widget--round) :is(.canvas__resize--ne, .canvas__resize--se) {
+  right: calc(14.6% - 8px);
 }
 
 /* 右下の角に、大きさを変えられる印を出す（ウィジェットにマウスを乗せたときだけ） */
