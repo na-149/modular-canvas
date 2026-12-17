@@ -60,6 +60,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
   const [gulp, setGulp] = useState(0);
   /** AI チャットのウィジェットをキャンバスへドラッグしている様子（null: していない / true: キャンバスの上） */
   const [dropHover, setDropHover] = useState<boolean | null>(null);
+  /** キャンバスの編集モード（ウィジェットの位置・大きさ・設定を変える）。ふだんは中身を使うだけ */
+  const [editing, setEditing] = useState(false);
   const canvasDrop = useMemo(() => ({ isOver: canvas.isCanvasPoint, onHover: setDropHover }), [canvas.isCanvasPoint]);
 
   return (
@@ -152,6 +154,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
               onDragStateChange={setDrag}
               onTrashDrop={() => setGulp((n) => n + 1)}
               dropHover={dropHover}
+              editing={editing}
+              onEditingChange={setEditing}
             />
 
             {/* 画面の下のシートのタブ（Excel のシートのように切り替える） */}
@@ -165,6 +169,8 @@ export default function HomePage({ token, user, onUserUpdated, onLogout }: HomeP
               onRename={sheets.rename}
               onRemove={sheets.remove}
               onHome={() => canvas.setView({ x: 0, y: 0 })}
+              editing={editing}
+              onEditingChange={setEditing}
             />
 
             {canvas.removed && (

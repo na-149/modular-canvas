@@ -560,8 +560,9 @@
   font-size: clamp(16px, min(13cqi, calc((100cqh - 80px) * 0.75)), 240px);
 }
 
+/* カウンターはリセットを 2 段目に置くので、その分（ボタン 30px と間 8px）を残す */
 .canvas__item--fixed-height .widget__body > .widget-counter .widget-counter__value {
-  font-size: clamp(16px, min(10.1cqi, 45cqh), 200px);
+  font-size: clamp(16px, min(10.1cqi, calc((100cqh - 38px) * 0.7)), 200px);
 }
 
 /* ToDo は一覧を広げ、追加の入力欄をいちばん下に置く */
@@ -642,4 +643,202 @@
 /* 高さを決めた楕円は、決めた幅と高さにする（aspect-ratio で幅が計算し直されないように） */
 .canvas__item--fixed-height .widget--shape-ellipse {
   aspect-ratio: auto;
+}
+
+/* ===== 使うモードと編集モード（Canvas.tsx の editing） =====
+   使うモード：中身を使うだけ。ウィジェットの上ではキャンバスの「つかむ」カーソルを出さない */
+.canvas:not(.canvas--editing) .canvas__item .widget {
+  cursor: auto;
+}
+
+/* 編集モード：中身は押せないようにして（見出しに届く）、ウィジェットのどこをつかんでも動かせるようにする。
+   ⚙ で開いた設定と、まとめたものの中の ⚙ だけは押せる */
+.canvas--editing .canvas__item .widget__body {
+  pointer-events: none;
+}
+
+.canvas--editing .canvas__item .widget__body :is(.widget-settings, .widget-group__head .widget__icon-btn) {
+  pointer-events: auto;
+}
+
+/* 編集できることが分かるように、ウィジェットを点線で囲む。選んでいるものは実線 */
+.canvas--editing .canvas__item .widget {
+  outline: 1px dashed var(--c-border-strong);
+  outline-offset: 3px;
+}
+
+.canvas--editing .canvas__item--selected .widget {
+  outline: 2px solid var(--c-brand);
+}
+
+/* 編集モードのお知らせ（上の真ん中） */
+.canvas__edit-bar {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 14px;
+  font-size: 12px;
+  color: var(--c-brand);
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  transform: translateX(-50%);
+  pointer-events: none; /* 重なったウィジェットもつかめるように、押せるのは「編集を終える」だけにする */
+}
+
+.canvas__edit-done {
+  flex: none;
+  pointer-events: auto;
+  height: 26px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-surface);
+  background: var(--c-brand);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.canvas__edit-done:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+/* ===== 位置と大きさのパネル（ArrangePanel.tsx。編集モードで選んだウィジェット） ===== */
+.arrange {
+  position: fixed;
+  right: 16px;
+  bottom: 56px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 12px 14px 14px;
+  font-size: 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.arrange__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.arrange__title {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.arrange__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrange__group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.arrange__group legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.arrange__field {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px;
+}
+
+.arrange__field label {
+  white-space: nowrap;
+}
+
+.arrange__input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.arrange__input:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -1px;
+}
+
+.arrange__input:disabled {
+  color: var(--c-text-muted);
+  background: var(--c-surface-muted);
+}
+
+.arrange__note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+
+.arrange__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arrange__btn {
+  height: 28px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.arrange__btn:hover:not(:disabled) {
+  background: var(--c-surface-muted);
+}
+
+.arrange__btn:disabled {
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+.arrange__btn:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+.arrange__btn--danger {
+  color: var(--c-danger);
 }

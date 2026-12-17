@@ -948,7 +948,7 @@
 /* カウンターは、どの形でも − 値 ＋ を 1 段目、リセットを 2 段目の真ん中に置く */
 .widget .widget-counter {
   flex-wrap: wrap;
-  row-gap: 8px;
+  row-gap: 0; /* 2 段目へ送るための空の段（::after）にも間が付くので、間はリセットの上の余白で作る */
 }
 
 .widget .widget-counter::after {
@@ -959,6 +959,7 @@
 
 .widget .widget-counter > .widget__btn:last-child {
   order: 2;
+  margin-top: 8px;
 }
 
 /* 時計・タイマー・カウンターなどは横も真ん中に置く */

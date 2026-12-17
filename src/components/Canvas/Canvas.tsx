@@ -1,4 +1,5 @@
 import { CSSProperties, KeyboardEvent, PointerEvent, RefObject, useMemo, useRef, useState, WheelEvent } from "react";
+import ArrangePanel from "./ArrangePanel";
 import type { PlacedWidget } from "../../api/canvas";
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
@@ -42,6 +43,9 @@ interface CanvasProps {
   onTrashDrop: () => void;
   /** AI チャットのウィジェットをドラッグしているとき（null: していない / false: キャンバスの外 / true: キャンバスの上） */
   dropHover: boolean | null;
+  /** 編集モード（位置・大きさ・設定を変える）。false のときは中身を使うだけ */
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }
 
 /** 丸のつまみ（高さは幅で決まるので左右だけ） */
@@ -68,7 +72,11 @@ const KEY_STEP_LARGE = 64;
 
 /**
  * キャンバス。AI チャットから「キャンバスに置く」を押したウィジェットだけが並ぶ（ほかの情報は置かない）。
- * ウィジェットは見出しをドラッグするか、見出しを選んで矢印キーで動かせる。
+ * ふだん（使うモード）は中身を使うだけで、ウィジェットは動かない。編集モード（editing）にすると、
+ * 中身は押せなくなり、ウィジェットのどこをつかんでも動かせ、⚙・削除・分ける・ふちのつまみが出る。
+ * 編集モードでウィジェットを選ぶと、右下のパネル（ArrangePanel）で位置と大きさを数字でも決められる。
+ * 以下は編集モードでの操作。
+ * ウィジェットはドラッグするか、選んで矢印キーで動かせる。
  * 上部バーのゴミ箱までドラッグして離すか、見出しの「×」・Delete キーで削除する（すぐに「元に戻す」ができる）。
  * ほかのウィジェットの上までドラッグして離すと、1 枚にまとまる（見出しの「分ける」で元に戻せる）。
  * ふちをドラッグすると大きさを変えられる（見出しを選んで Alt + 矢印キーでも。ふちのダブルクリックで元の大きさ）。
@@ -95,8 +103,13 @@ export default function Canvas({
   onDragStateChange,
   onTrashDrop,
   dropHover,
+  editing,
+  onEditingChange,
 }: CanvasProps) {
   const { t } = usePreferences();
+  /** 編集モードで選んでいるウィジェット（位置と大きさのパネルに出す） */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = editing ? (widgets.find((w) => w.id === selectedId) ?? null) : null;
   const [merge, setMerge] = useState<MergeHover | null>(null);
   /** つかんでいる点の下にあるほかのウィジェット（まとめる先）を探す */
   const findMergeTarget = (sourceId: string, clientX: number, clientY: number): MergeHover | null => {
@@ -116,6 +129,7 @@ export default function Canvas({
   const onlyBackground = (target: EventTarget) => !(target as HTMLElement).closest(".canvas__item, .canvas__error, .canvas__drop-hint");
   const onPanStart = (e: PointerEvent<HTMLElement>) => {
     if ((e.button !== 0 && e.button !== 1) || !onlyBackground(e.target)) return;
+    if (e.button === 0) setSelectedId(null); // 何もない所を押したら、選んでいたものを外す
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     panDrag.current = { pointerX: e.clientX, pointerY: e.clientY, start: pan };
@@ -149,9 +163,10 @@ export default function Canvas({
   };
 
   return (
+    <>
     <main
       ref={canvasRef}
-      className={`home__main canvas${dropHover !== null ? " canvas--drop-ready" : ""}${dropHover ? " canvas--drop-over" : ""}${panning ? " canvas--panning" : ""}`}
+      className={`home__main canvas${dropHover !== null ? " canvas--drop-ready" : ""}${dropHover ? " canvas--drop-over" : ""}${panning ? " canvas--panning" : ""}${editing ? " canvas--editing" : ""}`}
       aria-label={t("common.canvas")}
       title={t("canvas.panHint")}
       tabIndex={0}
@@ -191,6 +206,13 @@ export default function Canvas({
           trashRef={trashRef}
           onDragStateChange={onDragStateChange}
           onTrashDrop={onTrashDrop}
+          editing={editing}
+          selected={selected?.id === w.id}
+          onSelect={setSelectedId}
+          onStartEditing={() => {
+            onEditingChange(true);
+            setSelectedId(w.id);
+          }}
         />
       ))}
       {error && (
@@ -199,6 +221,18 @@ export default function Canvas({
         </p>
       )}
     </main>
+    {editing && (
+      <div className="canvas__edit-bar" role="status">
+        <span>{t("canvas.editBanner")}</span>
+        <button type="button" className="canvas__edit-done" onClick={() => onEditingChange(false)}>
+          {t("canvas.editDone")}
+        </button>
+      </div>
+    )}
+    {selected && (
+      <ArrangePanel placed={selected} onMove={onMove} onResize={onResize} onRemove={onRemove} onClose={() => setSelectedId(null)} />
+    )}
+    </>
   );
 }
 
@@ -226,6 +260,12 @@ interface PlacedWidgetViewProps
   onMergeHover: (hover: MergeHover | null) => void;
   /** ほかのウィジェットがこの上に重ねられている（ready: 離すとまとまる / full: 数が多すぎてまとめられない） */
   mergeState: "ready" | "full" | null;
+  editing: boolean;
+  /** 編集モードで選んでいる */
+  selected: boolean;
+  onSelect: (id: string) => void;
+  /** 使うモードの右クリックのメニューから、編集モードにする（このウィジェットを選ぶ） */
+  onStartEditing: () => void;
 }
 
 /** ゴミ箱に吸い込まれるアニメーションの長さ（Canvas.css の .canvas__item--disposing と合わせる） */
@@ -258,6 +298,10 @@ function PlacedWidgetView({
   trashRef,
   onDragStateChange,
   onTrashDrop,
+  editing,
+  selected,
+  onSelect,
+  onStartEditing,
 }: PlacedWidgetViewProps) {
   const { t } = usePreferences();
   const itemRef = useRef<HTMLDivElement>(null);
@@ -314,6 +358,7 @@ function PlacedWidgetView({
     if (e.button !== 0 || disposing || (e.target as HTMLElement).closest("button")) return; // 見出しの「×」などは動かさない
     const rect = itemRef.current?.getBoundingClientRect();
     if (!rect) return;
+    onSelect(placed.id);
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
       pointerX: e.clientX,
@@ -472,7 +517,8 @@ function PlacedWidgetView({
         (disposing ? " canvas__item--disposing" : "") +
         (merging ? " canvas__item--merging" : "") +
         (toSheet ? " canvas__item--to-sheet" : "") +
-        (mergeState ? ` canvas__item--merge-${mergeState}` : "")
+        (mergeState ? ` canvas__item--merge-${mergeState}` : "") +
+        (selected ? " canvas__item--selected" : "")
       }
       style={style}
       onPointerDownCapture={() => onBringToFront(placed.id)}
@@ -482,7 +528,7 @@ function PlacedWidgetView({
           {t(mergeState === "ready" ? "canvas.mergeRelease" : "canvas.mergeFull", { max: MAX_GROUP_ITEMS })}
         </p>
       )}
-      {!floating && !disposing && (
+      {editing && !floating && !disposing && (
         <ResizeHandles
           itemRef={itemRef}
           view={handlesView}
@@ -498,23 +544,34 @@ function PlacedWidgetView({
         widget={placed.widget}
         state={placed.state}
         onStateChange={(state) => onStateChange(placed.id, state)}
-        onWidgetChange={(widget) => onWidgetChange(placed.id, widget)}
-        headerProps={{
-          className: "canvas__handle",
-          tabIndex: 0,
-          title: t("canvas.moveHint"),
-          "aria-label": t("canvas.moveLabel", { title: placed.widget.title }),
-          onPointerDown,
-          onPointerMove,
-          onPointerUp: () => endDrag(true),
-          onPointerCancel: () => endDrag(false),
-          onKeyDown,
-        }}
-        menuItems={[
-          ...(isGroup ? [{ key: "split", label: t("canvas.splitShort"), onSelect: () => onSplit(placed.id) }] : []),
-          { key: "remove", label: t("canvas.menuRemove"), onSelect: () => onRemove(placed.id), danger: true },
-        ]}
+        // 設定（⚙）・つかんで動かす・削除・分けるは編集モードだけ
+        onWidgetChange={editing ? (widget) => onWidgetChange(placed.id, widget) : undefined}
+        headerProps={
+          editing
+            ? {
+                className: "canvas__handle",
+                tabIndex: 0,
+                title: t("canvas.moveHint"),
+                "aria-label": t("canvas.moveLabel", { title: placed.widget.title }),
+                onPointerDown,
+                onPointerMove,
+                onPointerUp: () => endDrag(true),
+                onPointerCancel: () => endDrag(false),
+                onKeyDown,
+                onFocus: (e) => e.target === e.currentTarget && onSelect(placed.id),
+              }
+            : undefined
+        }
+        menuItems={
+          editing
+            ? [
+                ...(isGroup ? [{ key: "split", label: t("canvas.splitShort"), onSelect: () => onSplit(placed.id) }] : []),
+                { key: "remove", label: t("canvas.menuRemove"), onSelect: () => onRemove(placed.id), danger: true },
+              ]
+            : [{ key: "edit", label: t("canvas.menuEdit"), onSelect: onStartEditing }]
+        }
         actions={
+          editing && (
           <>
           {isGroup && (
             <button
@@ -537,6 +594,7 @@ function PlacedWidgetView({
             ×
           </button>
           </>
+          )
         }
       />
       </CanvasItemContext.Provider>
