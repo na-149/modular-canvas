@@ -34,6 +34,11 @@ interface WidgetCardProps {
   onStateChange: (state: WidgetState) => void;
   /** 設定を変えたとき。渡さなければ ⚙ を出さない */
   onWidgetChange?: (widget: Widget) => void;
+  /**
+   * 中身から直接変えられる設定を変えたとき（いまはタイマーの時間。時間の表示を押して変える）。
+   * キャンバスでは使うモードでも渡す。渡さなければ中身からは変えられない
+   */
+  onContentChange?: (widget: Widget) => void;
   /** 見本として見せるだけで、中身は操作できない（AI チャットの中）。見出しの ⚙ と ☆ は使える */
   preview?: boolean;
   /** 見出しの右に並べるボタン（キャンバスから取り除く など）。お気に入りの ☆ はいつも付く */
@@ -50,6 +55,7 @@ export default function WidgetCard({
   state,
   onStateChange,
   onWidgetChange,
+  onContentChange,
   preview,
   actions,
   menuItems,
@@ -134,7 +140,13 @@ export default function WidgetCard({
             <WidgetBody widget={widget} state={state} onStateChange={onStateChange} />
           </div>
         ) : (
-          <WidgetBody widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />
+          <WidgetBody
+            widget={widget}
+            state={state}
+            onStateChange={onStateChange}
+            onWidgetChange={onWidgetChange}
+            onContentChange={onContentChange}
+          />
         )}
       </div>
       {menu && <WidgetMenu x={menu.x} y={menu.y} label={t("widget.menu", { title: widget.title })} items={items} onClose={closeMenu} />}
@@ -191,10 +203,19 @@ function WidgetBody({
   state,
   onStateChange,
   onWidgetChange,
-}: Pick<WidgetCardProps, "widget" | "state" | "onStateChange" | "onWidgetChange">) {
+  onContentChange,
+}: Pick<WidgetCardProps, "widget" | "state" | "onStateChange" | "onWidgetChange" | "onContentChange">) {
   switch (widget.kind) {
     case "group":
-      return <GroupWidget widget={widget} state={state} onStateChange={onStateChange} onWidgetChange={onWidgetChange} />;
+      return (
+        <GroupWidget
+          widget={widget}
+          state={state}
+          onStateChange={onStateChange}
+          onWidgetChange={onWidgetChange}
+          onContentChange={onContentChange}
+        />
+      );
     case "clock":
       return (
         <ClockWidget
@@ -206,7 +227,14 @@ function WidgetBody({
       );
     case "timer":
       // 時間を変えたら最初からにする
-      return <TimerWidget key={widget.seconds} seconds={widget.seconds} sound={widget.sound ?? false} />;
+      return (
+        <TimerWidget
+          key={widget.seconds}
+          seconds={widget.seconds}
+          sound={widget.sound ?? false}
+          onSecondsChange={onContentChange && ((seconds) => onContentChange({ ...widget, seconds }))}
+        />
+      );
     case "memo": {
       const text = state && "text" in state ? state.text : widget.text;
       return (
@@ -273,12 +301,19 @@ function GroupWidget({
   state,
   onStateChange,
   onWidgetChange,
+  onContentChange,
 }: {
   widget: GroupWidgetData;
   state: WidgetState;
   onStateChange: (state: WidgetState) => void;
   onWidgetChange?: (widget: Widget) => void;
+  onContentChange?: (widget: Widget) => void;
 }) {
+  /** i 番目の中身を next にしたまとめ */
+  const withPart = (i: number, next: Widget): Widget => ({
+    ...widget,
+    items: widget.items.map((it, j) => (j === i ? (next as PartWidget) : it)),
+  });
   const parts = state && "parts" in state ? state.parts : [];
   const partState = (i: number) => parts[i] ?? initialPartState(widget.items[i]);
   return (
@@ -292,10 +327,8 @@ function GroupWidget({
           onStateChange={(next) =>
             onStateChange({ parts: widget.items.map((it, j) => (j === i ? (next as PartState) : partState(j))) })
           }
-          onWidgetChange={
-            onWidgetChange &&
-            ((next) => onWidgetChange({ ...widget, items: widget.items.map((it, j) => (j === i ? (next as PartWidget) : it)) }))
-          }
+          onWidgetChange={onWidgetChange && ((next) => onWidgetChange(withPart(i, next)))}
+          onContentChange={onContentChange && ((next) => onContentChange(withPart(i, next)))}
         />
       ))}
     </div>
@@ -307,11 +340,13 @@ function GroupPart({
   state,
   onStateChange,
   onWidgetChange,
+  onContentChange,
 }: {
   item: PartWidget;
   state: PartState;
   onStateChange: (state: WidgetState) => void;
   onWidgetChange?: (widget: Widget) => void;
+  onContentChange?: (widget: Widget) => void;
 }) {
   const { t } = usePreferences();
   const [editing, setEditing] = useState(false);
@@ -346,7 +381,7 @@ function GroupPart({
           onCancel={() => setEditing(false)}
         />
       ) : (
-        <WidgetBody widget={item} state={state} onStateChange={onStateChange} />
+        <WidgetBody widget={item} state={state} onStateChange={onStateChange} onContentChange={onContentChange} />
       )}
     </section>
   );
@@ -427,8 +462,27 @@ function playChime() {
   }
 }
 
-function TimerWidget({ seconds, sound }: { seconds: number; sound: boolean }) {
+/** タイマーの長さの上限（WidgetSettings・サーバーと同じ 24 時間） */
+const MAX_TIMER_SECONDS = 24 * 60 * 60;
+
+/**
+ * タイマー。止まっているときは時間の表示を押すと、その場で時・分・秒を入れて長さを変えられる
+ * （onSecondsChange を渡したときだけ。変えた長さは保存され、残り時間は最初からになる）。
+ */
+function TimerWidget({
+  seconds,
+  sound,
+  onSecondsChange,
+}: {
+  seconds: number;
+  sound: boolean;
+  onSecondsChange?: (seconds: number) => void;
+}) {
   const { t } = usePreferences();
+  /** 長さを入れているあいだの欄の中身（時・分・秒）。null なら入れていない */
+  const [fields, setFields] = useState<[string, string, string] | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const fieldsId = useId();
   const [remainingMs, setRemainingMs] = useState(seconds * 1000);
   const [endsAt, setEndsAt] = useState<number | null>(null); // 動いているときだけ終わる時刻
   // 0 になったら最初の時間に戻して止める。「時間になりました」は次に操作するまで出しておく
@@ -464,10 +518,105 @@ function TimerWidget({ seconds, sound }: { seconds: number; sound: boolean }) {
     setRemainingMs(seconds * 1000);
   };
 
+  const openSetting = () => {
+    setFinished(false);
+    setInvalid(false);
+    setFields([String(Math.floor(seconds / 3600)), String(Math.floor((seconds % 3600) / 60)), String(seconds % 60)]);
+  };
+  const closeSetting = () => {
+    setFields(null);
+    setInvalid(false);
+  };
+  const saveSetting = (e: FormEvent) => {
+    e.preventDefault();
+    if (!fields || !onSecondsChange) return;
+    const [h, m, sec] = fields.map((v) => (v.trim() === "" ? 0 : Number(v)));
+    const total = h * 3600 + m * 60 + sec;
+    if (![h, m, sec].every((n) => Number.isInteger(n) && n >= 0) || total < 1 || total > MAX_TIMER_SECONDS) {
+      setInvalid(true);
+      return;
+    }
+    closeSetting();
+    // 長さが変わると key が変わって最初からになる。同じなら残り時間を戻すだけ
+    if (total === seconds) reset();
+    else onSecondsChange(total);
+  };
+
+  if (fields && onSecondsChange) {
+    const units = [t("widget.unitHours"), t("widget.unitMinutes"), t("widget.unitSeconds")];
+    const maxes = [24, 59, 59];
+    return (
+      <form
+        className="widget-timer widget-timer--setting"
+        onSubmit={saveSetting}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            closeSetting();
+          }
+        }}
+        aria-label={t("widget.timerSetTitle")}
+      >
+        <div className="widget-timer__fields" role="group" aria-labelledby={fieldsId}>
+          <span id={fieldsId} className="widget-timer__fields-label">
+            {t("widget.settingDuration")}
+          </span>
+          {fields.map((value, i) => (
+            <label key={i} className="widget-timer__field">
+              <input
+                className="widget__input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={maxes[i]}
+                step={1}
+                value={value}
+                // 分の欄から入れ始められるようにする
+                autoFocus={i === 1}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-invalid={invalid || undefined}
+                onChange={(e) => {
+                  setInvalid(false);
+                  setFields((f) => f && (f.map((v, j) => (j === i ? e.target.value : v)) as [string, string, string]));
+                }}
+              />
+              {units[i]}
+            </label>
+          ))}
+        </div>
+        <p className="widget-timer__done" role="status">
+          {invalid ? t("widget.timerInvalid") : ""}
+        </p>
+        <div className="widget__actions">
+          <button type="submit" className="widget__btn widget__btn--primary">
+            {t("widget.timerSetSave")}
+          </button>
+          <button type="button" className="widget__btn" onClick={closeSetting}>
+            {t("common.cancel")}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  const time = formatSeconds(Math.ceil(remainingMs / 1000));
   return (
     <div className={`widget-timer${finished ? " widget-timer--done" : ""}`}>
       <div className="widget-timer__time" role="timer">
-        {formatSeconds(Math.ceil(remainingMs / 1000))}
+        {onSecondsChange && !running ? (
+          // 止まっているときだけ、押すと長さを変えられる
+          <button
+            type="button"
+            className="widget-timer__time-btn"
+            onClick={openSetting}
+            title={t("widget.timerSetHint")}
+            aria-label={t("widget.timerSetLabel", { time })}
+          >
+            {time}
+          </button>
+        ) : (
+          time
+        )}
       </div>
       <p className="widget-timer__done" role="status">
         {finished ? t("widget.timeUp") : ""}

@@ -546,6 +546,8 @@ function PlacedWidgetView({
         onStateChange={(state) => onStateChange(placed.id, state)}
         // 設定（⚙）・つかんで動かす・削除・分けるは編集モードだけ
         onWidgetChange={editing ? (widget) => onWidgetChange(placed.id, widget) : undefined}
+        // タイマーの時間のように、中身から直接変えるものは使うモードでも変えられる
+        onContentChange={(widget) => onWidgetChange(placed.id, widget)}
         headerProps={
           editing
             ? {
