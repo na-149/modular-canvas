@@ -3,6 +3,7 @@ import { Friend, getInviteCode, inviteUrl, resetInviteCode } from "../../api/fri
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
 import { friendsErrorKey, FriendsState } from "./useFriends";
+import { useConfirm } from "../ConfirmDialog/ConfirmDialog";
 import "./Friends.css";
 
 interface FriendsMenuProps {
@@ -173,6 +174,7 @@ function FriendList({ friends, myId, onAdd }: { friends: FriendsState; myId: str
 
 function Requests({ friends }: { friends: FriendsState }) {
   const { t } = usePreferences();
+  const confirm = useConfirm();
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const run = (id: string, fn: () => Promise<unknown>) => {
@@ -201,7 +203,7 @@ function Requests({ friends }: { friends: FriendsState }) {
                 <span className="friends__user">@{r.user.username}</span>
               </span>
               <span className="friends__actions">
-                <button type="button" className="widget__btn" disabled={busy === r.id} onClick={() => run(r.id, () => friends.removeRequest(r.id))}>
+                <button type="button" className="widget__btn" disabled={busy === r.id} onClick={async () => (await confirm({ title: t("confirm.declineTitle"), body: t("confirm.decline", { name: r.user.name }), confirmLabel: t("friends.decline") })) && run(r.id, () => friends.removeRequest(r.id))}>
                   {t("friends.decline")}
                 </button>
                 <button
@@ -231,7 +233,7 @@ function Requests({ friends }: { friends: FriendsState }) {
                 <span className="friends__user">@{r.user.username} · {t("friends.waiting")}</span>
               </span>
               <span className="friends__actions">
-                <button type="button" className="widget__btn" disabled={busy === r.id} onClick={() => run(r.id, () => friends.removeRequest(r.id))}>
+                <button type="button" className="widget__btn" disabled={busy === r.id} onClick={async () => (await confirm({ title: t("confirm.cancelRequestTitle"), body: t("confirm.cancelRequest", { name: r.user.name }), confirmLabel: t("friends.cancelRequest") })) && run(r.id, () => friends.removeRequest(r.id))}>
                   {t("friends.cancelRequest")}
                 </button>
               </span>

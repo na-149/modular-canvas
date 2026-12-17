@@ -22,7 +22,7 @@ interface FavoritesMenuProps {
  */
 export default function FavoritesMenu({ open, onOpenChange, onPlaceWidget, canvasDrop }: FavoritesMenuProps) {
   const { t } = usePreferences();
-  const { favorites, remove } = useFavorites();
+  const { favorites, remove, confirmRemove } = useFavorites();
   const uid = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -87,7 +87,7 @@ export default function FavoritesMenu({ open, onOpenChange, onPlaceWidget, canva
                   key={f.id}
                   widget={f.widget}
                   state={f.state}
-                  onRemove={() => window.confirm(t("favorites.confirmRemove", { title: f.widget.title })) && remove(f.id)}
+                  onRemove={async () => (await confirmRemove(f.widget.title)) && remove(f.id)}
                   removeLabel={t("favorites.unregister")}
                   removeAriaLabel={t("favorites.removeFrom", { title: f.widget.title })}
                   onPlaceWidget={onPlaceWidget}

@@ -3,6 +3,7 @@ import { addFavorite, CanvasError, FavoriteWidget, listFavorites, removeFavorite
 import type { Widget, WidgetState } from "../../api/chat";
 import type { MessageKey } from "../../i18n/messages";
 import { usePreferences } from "../../preferences/PreferencesProvider";
+import { useConfirm } from "../ConfirmDialog/ConfirmDialog";
 
 /**
  * ウィジェットのお気に入り。
@@ -39,9 +40,11 @@ interface Favorites {
   favorites: FavoriteWidget[];
   /** 登録してあれば、そのお気に入り */
   find: (widget: Widget) => FavoriteWidget | undefined;
-  /** 登録していなければ登録し、していれば外す */
+  /** 登録していなければ登録し、していれば（確認画面で「外す」を選んだら）外す */
   toggle: (widget: Widget, state: WidgetState) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** 外してよいか確認する（確認画面を出す） */
+  confirmRemove: (title: string) => Promise<boolean>;
   error: MessageKey | null;
 }
 
@@ -78,6 +81,19 @@ export function useFavoritesState(token: string, onLoginRequired: () => void): F
   const byKey = useMemo(() => new Map(favorites.map((f) => [widgetKey(f.widget), f])), [favorites]);
   const find = useCallback((widget: Widget) => byKey.get(widgetKey(widget)), [byKey]);
 
+  const { t } = usePreferences();
+  const confirm = useConfirm();
+  /** お気に入りから外してよいか確認する（☆ を押したとき・お気に入りのパネルの ×） */
+  const confirmRemove = useCallback(
+    (title: string) =>
+      confirm({
+        title: t("confirm.removeFavoriteTitle"),
+        body: t("favorites.confirmRemove", { title }),
+        confirmLabel: t("confirm.removeFavoriteYes"),
+      }),
+    [confirm, t],
+  );
+
   const remove = useCallback(
     async (id: string) => {
       const removed = favorites.find((f) => f.id === id);
@@ -95,7 +111,10 @@ export function useFavoritesState(token: string, onLoginRequired: () => void): F
   const toggle = useCallback(
     async (widget: Widget, state: WidgetState) => {
       const existing = find(widget);
-      if (existing) return remove(existing.id);
+      if (existing) {
+        if (await confirmRemove(existing.widget.title)) await remove(existing.id);
+        return;
+      }
       try {
         const added = await addFavorite(token, widget, state);
         setFavorites((prev) => [added, ...prev.filter((f) => f.id !== added.id)]);
@@ -103,10 +122,10 @@ export function useFavoritesState(token: string, onLoginRequired: () => void): F
         fail(err);
       }
     },
-    [token, find, remove, fail],
+    [token, find, remove, fail, confirmRemove],
   );
 
-  return { favorites, find, toggle, remove, error };
+  return { favorites, find, toggle, remove, confirmRemove, error };
 }
 
 const FavoritesContext = createContext<Favorites | null>(null);
