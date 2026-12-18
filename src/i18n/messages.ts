@@ -33,7 +33,8 @@ const ja = {
   "login.submitting": "サインイン中…",
   "login.identifierRequired": "ユーザー名またはメールアドレスを入力してください。",
   "login.passwordRequired": "パスワードを入力してください。",
-  "login.invalid": "ユーザー名またはパスワードが正しくありません。",
+  "login.invalid": "ユーザー名またはパスワードが正しくありません。5 回続けて間違えると、ログインできなくなります。",
+  "login.locked": "パスワードを 5 回続けて間違えたため、このアカウントはロックされています。管理者に解除を頼んでください。",
   "login.failed": "ログインに失敗しました。時間をおいて再度お試しください。",
   "login.capsLock": "Caps Lock がオンになっています。",
   "login.noAccount": "アカウントをお持ちでない方は",
@@ -191,6 +192,7 @@ const ja = {
   "adminWidget.failure": "失敗",
   "adminWidget.accounts": "アカウント",
   "adminWidget.admins": "管理者",
+  "adminWidget.locked": "ロック中",
   "adminWidget.recentAccounts": "新しいアカウント",
 
   // お気に入り
@@ -455,7 +457,8 @@ const en: Record<MessageKey, string> = {
   "login.submitting": "Signing in…",
   "login.identifierRequired": "Enter your username or email.",
   "login.passwordRequired": "Enter your password.",
-  "login.invalid": "The username or password is incorrect.",
+  "login.invalid": "The username or password is incorrect. After 5 wrong attempts in a row, the account is locked.",
+  "login.locked": "This account is locked after 5 wrong passwords in a row. Ask an administrator to unlock it.",
   "login.failed": "Sign-in failed. Please try again later.",
   "login.capsLock": "Caps Lock is on.",
   "login.noAccount": "Don't have an account?",
@@ -607,6 +610,7 @@ const en: Record<MessageKey, string> = {
   "adminWidget.failure": "Failed",
   "adminWidget.accounts": "accounts",
   "adminWidget.admins": "admins",
+  "adminWidget.locked": "locked",
   "adminWidget.recentAccounts": "Newest accounts",
 
   "favorites.label": "Favorites",

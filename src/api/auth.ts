@@ -40,7 +40,7 @@ export interface SignupRequest {
 export type SignupField = "username" | "name" | "email" | "password";
 
 /**
- * code の例: invalid_credentials / login_failed / signup_failed /
+ * code の例: invalid_credentials / account_locked（パスワードを続けて間違えてロックされた）/ login_failed / signup_failed /
  *   username_invalid / name_invalid / email_invalid / password_weak / username_taken / email_taken
  */
 export class AuthError extends Error {
@@ -85,7 +85,10 @@ export async function login(req: LoginRequest): Promise<LoginResponse> {
     credentials: "include",
     body: JSON.stringify(req),
   });
-  if (!res.ok) throw new AuthError(res.status === 401 ? "invalid_credentials" : "login_failed", res.status);
+  if (!res.ok) {
+    const code = res.status === 401 ? "invalid_credentials" : res.status === 423 ? "account_locked" : "login_failed";
+    throw new AuthError(code, res.status);
+  }
   return (await res.json()) as LoginResponse;
 }
 

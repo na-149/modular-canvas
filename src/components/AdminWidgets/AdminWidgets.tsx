@@ -188,6 +188,7 @@ export function AdminUsersWidget() {
   if (status === "forbidden") return <Forbidden />;
   const recent = [...(users ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const admins = users?.filter((u) => u.role === "admin").length ?? 0;
+  const locked = users?.filter((u) => u.lockedAt).length ?? 0;
 
   return (
     <div className="admin-widget">
@@ -200,6 +201,10 @@ export function AdminUsersWidget() {
         <div>
           <span className="admin-users__num">{users ? admins : "–"}</span>
           {t("adminWidget.admins")}
+        </div>
+        <div>
+          <span className={`admin-users__num${locked > 0 ? " admin-users__num--warn" : ""}`}>{users ? locked : "–"}</span>
+          {t("adminWidget.locked")}
         </div>
       </div>
       {recent.length > 0 && (

@@ -68,7 +68,7 @@ export default function LoginPage({ onSuccess, appName = "Modular Canvas" }: Log
     } catch (err) {
       setFormError(
         err instanceof AuthError
-          ? t(err.code === "invalid_credentials" ? "login.invalid" : "login.failed")
+          ? t(err.code === "invalid_credentials" ? "login.invalid" : err.code === "account_locked" ? "login.locked" : "login.failed")
           : t("common.networkError"),
       );
       setPassword("");

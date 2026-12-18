@@ -12,6 +12,10 @@ export interface AdminUser {
   lastLoginAt: string | null;
   successCount: number;
   failureCount: number;
+  /** ロックした日時（日本時間）。null ならロックしていない */
+  lockedAt: string | null;
+  /** パスワードを続けて間違えている回数（5 回でロック） */
+  failedStreak: number;
 }
 
 export interface LoginRecord {
@@ -57,6 +61,15 @@ async function get<T>(path: string, token: string): Promise<T> {
 
 export const fetchUsers = (token: string) =>
   get<{ users: AdminUser[] }>("/users", token).then((r) => r.users);
+
+/** アカウントのロックを解除する */
+export async function unlockUser(token: string, id: number): Promise<void> {
+  const res = await fetch(`/api/admin/users/${id}/unlock`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+  if (res.ok) return;
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) throw new AdminAuthError(body.message ?? "権限がありません", res.status);
+  throw new Error(body.message ?? `ロックを解除できませんでした（${res.status}）`);
+}
 
 export const fetchLoginLogs = (token: string, filter: { userId?: number; limit?: number } = {}) => {
   const q = new URLSearchParams();
