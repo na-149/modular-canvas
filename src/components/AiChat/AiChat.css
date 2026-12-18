@@ -429,22 +429,45 @@
   text-align: center;
 }
 
-/* 止まっているときの時間の表示。押すと長さを入れる欄に変わる。見た目は文字のまま、触れたら下線を出す */
+/*
+ * 止まっているときの時間の表示。押すと長さを入れる欄に変わる。
+ * 押せることが一目で分かるように、いつも点線の枠と右にえんぴつを出す。
+ * えんぴつは右の余白の中に置き、左にも同じ余白をとって、数字は真ん中のままにする
+ */
 .widget-timer__time-btn {
-  padding: 0 4px;
+  position: relative;
+  max-width: 100%;
+  /* 枠の分で高さが増えないよう、行の高さを少し詰める（ウィジェットの最小の大きさは変えない） */
+  padding: 0 0.7em;
   font: inherit;
+  line-height: 1.1;
   color: inherit;
   background: none;
-  border: 0;
+  border: 1.5px dashed var(--c-border-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  text-decoration: underline dotted transparent;
-  text-underline-offset: 0.12em;
-  text-decoration-thickness: 2px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.widget-timer__time-icon {
+  position: absolute;
+  top: 50%;
+  right: 0.14em;
+  width: 0.42em;
+  height: 0.42em;
+  min-width: 11px;
+  min-height: 11px;
+  color: var(--c-text-muted);
+  transform: translateY(-50%);
 }
 
 .widget-timer__time-btn:hover {
-  text-decoration-color: var(--c-text-muted, currentColor);
+  background: var(--c-brand-soft);
+  border-color: var(--c-brand);
+}
+
+.widget-timer__time-btn:hover .widget-timer__time-icon {
+  color: var(--c-brand);
 }
 
 .widget-timer__time-btn:focus-visible {
