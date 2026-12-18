@@ -109,6 +109,29 @@
   font-size: 12px;
 }
 
+/* 目立たせたい操作（ロックを解除 など） */
+.admin__btn--primary {
+  color: var(--c-primary-text);
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+}
+
+.admin__btn--primary:hover {
+  background: var(--c-primary-hover);
+}
+
+.admin__btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 表の行の操作ボタンを横に並べる */
+.admin__row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .admin__btn:focus-visible,
 .admin__tab:focus-visible,
 .chip:focus-within {

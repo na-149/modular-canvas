@@ -159,7 +159,7 @@
 /* アカウントの概要 */
 .admin-users__stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -178,6 +178,11 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--c-text);
+}
+
+/* ロック中のアカウントがあるときは目立たせる */
+.admin-users__num--warn {
+  color: var(--c-danger);
 }
 
 .admin-users__heading {

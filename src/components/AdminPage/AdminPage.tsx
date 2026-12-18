@@ -10,6 +10,7 @@ import {
   LogLevel,
   openAdminStream,
   ServerLog,
+  unlockUser,
 } from "../../api/admin";
 import SettingsMenu, { SettingsTab } from "../Settings/SettingsMenu";
 import AccountMenu from "../AccountMenu/AccountMenu";
@@ -124,6 +125,9 @@ export default function AdminPage({ token, user, onUserUpdated, onLogout }: Admi
     openTab("logins");
   };
 
+  // ロックを解除したら一覧を読み直す（リアルタイム配信でも届くが、切れているときのために）
+  const unlock = (u: AdminUser) => unlockUser(token, u.id).then(reloadUsers, handleError);
+
   return (
     <div className="admin">
       <header className="admin__bar">
@@ -190,7 +194,7 @@ export default function AdminPage({ token, user, onUserUpdated, onLogout }: Admi
         {tab === "logins" && (
           <LoginTable records={logins} userFilter={userFilter} onClearFilter={() => setUserFilter(null)} />
         )}
-        {tab === "users" && <UserTable users={users} onShowLogins={showLoginsOf} />}
+        {tab === "users" && <UserTable users={users} onShowLogins={showLoginsOf} onUnlock={unlock} />}
       </main>
     </div>
   );
@@ -384,7 +388,17 @@ function LoginTable({
 
 /* ---------- アカウント ---------- */
 
-function UserTable({ users, onShowLogins }: { users: AdminUser[]; onShowLogins: (u: AdminUser) => void }) {
+function UserTable({
+  users,
+  onShowLogins,
+  onUnlock,
+}: {
+  users: AdminUser[];
+  onShowLogins: (u: AdminUser) => void;
+  onUnlock: (u: AdminUser) => Promise<unknown>;
+}) {
+  /** 解除を送っているアカウント（二重に押されないように） */
+  const [unlocking, setUnlocking] = useState<number | null>(null);
   return (
     <section className="panel" aria-label="アカウント">
       <div className="table-wrap">
@@ -400,6 +414,7 @@ function UserTable({ users, onShowLogins }: { users: AdminUser[]; onShowLogins: 
               <th>最終ログイン</th>
               <th className="num">成功</th>
               <th className="num">失敗</th>
+              <th>状態</th>
               <th aria-label="操作" />
             </tr>
           </thead>
@@ -419,10 +434,36 @@ function UserTable({ users, onShowLogins }: { users: AdminUser[]; onShowLogins: 
                 <td className="nowrap mono">{u.lastLoginAt ?? <span className="muted">なし</span>}</td>
                 <td className="num mono">{u.successCount}</td>
                 <td className={`num mono ${u.failureCount > 0 ? "warn" : ""}`}>{u.failureCount}</td>
+                <td className="nowrap">
+                  {u.lockedAt ? (
+                    <span className="pill pill--ng" title={`${u.lockedAt} にロック`}>
+                      ロック中
+                    </span>
+                  ) : u.failedStreak > 0 ? (
+                    <span className="muted">続けて {u.failedStreak} 回失敗</span>
+                  ) : (
+                    <span className="muted">－</span>
+                  )}
+                </td>
                 <td>
-                  <button type="button" className="admin__btn admin__btn--sm" onClick={() => onShowLogins(u)}>
-                    履歴を見る
-                  </button>
+                  <div className="admin__row-actions">
+                    {u.lockedAt && (
+                      <button
+                        type="button"
+                        className="admin__btn admin__btn--sm admin__btn--primary"
+                        disabled={unlocking === u.id}
+                        onClick={() => {
+                          setUnlocking(u.id);
+                          onUnlock(u).finally(() => setUnlocking(null));
+                        }}
+                      >
+                        ロックを解除
+                      </button>
+                    )}
+                    <button type="button" className="admin__btn admin__btn--sm" onClick={() => onShowLogins(u)}>
+                      履歴を見る
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -430,6 +471,9 @@ function UserTable({ users, onShowLogins }: { users: AdminUser[]; onShowLogins: 
         </table>
       </div>
       <p className="panel__note">パスワードは表示しません（保存しているのは元に戻せない形のハッシュだけです）。</p>
+      <p className="panel__note">
+        パスワードを 5 回続けて間違えたアカウントはロックされ、パスワードが合っていてもログインできなくなります。時間がたっても解けないので、「ロックを解除」で戻してください（管理アカウント admin は、サーバーを起動し直しても解けます）。
+      </p>
     </section>
   );
 }
